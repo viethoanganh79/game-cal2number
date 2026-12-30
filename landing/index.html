@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>cal2number — Game giải đố toán học nối chuỗi Path-to-N</title>
+  <meta name="description" content="cal2number (tiến hóa từ CaltoN) — Game giải đố toán học nối chuỗi Path-to-N 8 hướng phong cách Neo-Brutalism. 5 chế độ chơi, sinh đề luôn có nghiệm, âm thanh Web Audio, chạy offline-first." />
+  <meta name="theme-color" content="#ffcd46" />
+  <link rel="canonical" href="https://cal2number.nexties.app/" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="cal2number — Nối ô số. Chạm đích N." />
+  <meta property="og:description" content="Game giải đố toán học nối chuỗi 8 hướng phong cách Neo-Brutalism với 5 chế độ chơi, trọng lực rơi mượt và kiến trúc offline-first." />
+  <meta property="og:url" content="https://cal2number.nexties.app/" />
+  <style>
+    :root {
+      --bg: #faf5e8;
+      --dot: #d8d0bc;
+      --surface: #ffffff;
+      --ink: #111111;
+      --muted: #52525b;
+      --yellow: #ffcd46;
+      --cream-btn: #fff4d4;
+      --mint: #6ee7b7;
+      --emerald: #0db576;
+      --diff-easy: #d6f5e3;
+      --diff-mid: #fff0b3;
+      --diff-hard: #ffd6cc;
+      --sky-btn: #dff0ff;
+      --sky-select: #a6dcff;
+      --plus-blue: #1d4ed8;
+      --minus-bg: #fff0f2;
+      --minus-red: #e11d48;
+      --mul-bg: #fff4cc;
+      --mul-amber: #d97706;
+      --coral-strong: #ff7043;
+      --violet-soft: #f3f0ff;
+      --violet: #c4b5fd;
+      --border: 3px solid var(--ink);
+      --border-sm: 2px solid var(--ink);
+      --shadow-sm: 2.5px 2.5px 0 var(--ink);
+      --shadow: 4px 4px 0 var(--ink);
+      --shadow-lg: 6px 6px 0 var(--ink);
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1.25px, transparent 1.25px);
+      background-size: 18px 18px;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; color: inherit; cursor: pointer; }
+    code {
+      font-family: var(--font-mono);
+      background: #f4f4f2;
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      padding: 1px 5px;
+      font-size: 0.9em;
+      font-weight: 800;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* === HEADER === */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(250, 245, 232, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: var(--border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 0;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-pill {
+      font-family: var(--font-mono);
+      padding: 6px 13px;
+      border-radius: 12px;
+      background: var(--yellow);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+
+    .brand-tag {
+      font-family: var(--font-mono);
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: var(--border-sm);
+      font-size: 11px;
+      font-weight: 900;
+      display: none;
+    }
+
+    @media (min-width: 560px) {
+      .brand-tag { display: inline-flex; }
+    }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: 20px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .nav-links a:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      text-decoration-thickness: 2.5px;
+    }
+
+    @media (min-width: 820px) {
+      .nav-links { display: flex; }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 12px;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1.1;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    .btn:active {
+      transform: translate(2.5px, 2.5px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .btn-sm {
+      padding: 8px 14px;
+      font-size: 13px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-primary { background: var(--mint); }
+    .btn-yellow  { background: var(--yellow); }
+    .btn-white   { background: var(--surface); }
+    .btn-sky     { background: var(--sky-btn); }
+    .btn-violet  { background: var(--violet); }
+
+    /* === HERO === */
+    .hero {
+      padding: 44px 0 56px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 36px;
+      align-items: center;
+    }
+
+    @media (min-width: 900px) {
+      .hero { padding: 56px 0 72px; }
+      .hero-grid {
+        grid-template-columns: 1.12fr 0.88fr;
+        gap: 44px;
+      }
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: var(--border-sm);
+      box-shadow: var(--shadow-sm);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 900;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--emerald);
+      border: 1.5px solid var(--ink);
+    }
+
+    .hero h1 {
+      margin: 0 0 16px;
+      font-family: var(--font-mono);
+      font-size: clamp(32px, 5.4vw, 52px);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+    }
+
+    .highlight {
+      display: inline-block;
+      background: var(--yellow);
+      border: 2.5px solid var(--ink);
+      border-radius: 10px;
+      padding: 0 10px 2px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hero-lead {
+      margin: 0 0 22px;
+      font-size: 17px;
+      color: #27272a;
+      max-width: 560px;
+    }
+
+    .hero-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 26px;
+    }
+
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+    }
+
+    .chip.is-mint   { background: var(--diff-easy); }
+    .chip.is-sky    { background: var(--sky-btn); }
+    .chip.is-violet { background: var(--violet-soft); }
+    .chip.is-cream  { background: var(--cream-btn); }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .hero-note {
+      margin-top: 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    /* === INTERACTIVE DEMO WIDGET === */
+    .demo-shell {
+      background: var(--bg);
+      border: var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow-lg);
+      padding: 16px;
+      max-width: 390px;
+      width: 100%;
+      margin: 0 auto;
+      font-family: var(--font-mono);
+    }
+
+    .demo-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .demo-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--yellow);
+      border: 2px solid var(--ink);
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .demo-level-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .demo-level-btn:active {
+      transform: translate(1.5px, 1.5px);
+      box-shadow: 0 0 0 var(--ink);
+    }
+
+    .demo-hud {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .demo-card {
+      background: var(--surface);
+      border: 2.5px solid var(--ink);
+      border-radius: 13px;
+      box-shadow: var(--shadow-sm);
+      padding: 7px 10px;
+      text-align: center;
+    }
+
+    .demo-card.is-target {
+      background: var(--yellow);
+    }
+
+    .demo-card small {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .demo-card.is-target small { color: var(--ink); }
+
+    .demo-card strong {
+      display: block;
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1.05;
+    }
+
+    .demo-expr {
+      background: var(--surface);
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      padding: 8px 11px;
+      margin-bottom: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 46px;
+      transition: background 0.12s;
+    }
+
+    .demo-expr.is-match { background: var(--mint); }
+    .demo-expr.is-warn  { background: var(--minus-bg); }
+
+    .demo-expr-text {
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .demo-res-pill {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 12px;
+    }
+
+    .demo-expr.is-match .demo-res-pill { color: var(--mint); }
+
+    .demo-clear {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid var(--ink);
+      background: #f4f4f2;
+      font-size: 12px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .demo-stage {
+      position: relative;
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 14px;
+      aspect-ratio: 1 / 1;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .demo-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .demo-grid {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .demo-slot {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .demo-tile {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 3px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.08s, box-shadow 0.08s, background 0.1s;
+    }
+
+    .demo-slot[data-op="add"] .demo-sign { color: var(--plus-blue); }
+    .demo-slot[data-op="sub"] .demo-tile { background: var(--minus-bg); }
+    .demo-slot[data-op="sub"] .demo-sign { color: var(--minus-red); }
+    .demo-slot[data-op="mul"] .demo-tile { background: var(--mul-bg); }
+    .demo-slot[data-op="mul"] .demo-sign { color: var(--mul-amber); }
+
+    .demo-slot.is-selected .demo-tile {
+      background: var(--sky-select);
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .demo-slot.is-matched .demo-tile {
+      background: var(--mint);
+      transform: scale(1.06);
+    }
+
+    .demo-step {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-size: 10px;
+      font-weight: 900;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .demo-slot.is-selected .demo-step { display: inline-flex; }
+
+    .demo-foot {
+      margin-top: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    /* === SECTIONS === */
+    section.block {
+      padding: 56px 0;
+      border-top: var(--border);
+    }
+
+    .section-head {
+      margin-bottom: 30px;
+      max-width: 680px;
+    }
+
+    .section-kicker {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 2px solid var(--ink);
+      background: var(--yellow);
+      margin-bottom: 10px;
+    }
+
+    .section-head h2 {
+      margin: 0 0 10px;
+      font-family: var(--font-mono);
+      font-size: clamp(24px, 3.8vw, 34px);
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: #3f3f46;
+      font-size: 15.5px;
+    }
+
+    /* === CARDS GRID === */
+    .cards-4 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 680px) {
+      .cards-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 2.5px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .card h3 {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 14.5px;
+      color: #3f3f46;
+    }
+
+    /* === 5 MODES === */
+    .modes-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 680px) {
+      .modes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (min-width: 980px) {
+      .modes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    .mode-card {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .mode-card.is-arcade    { background: #fffdf5; }
+    .mode-card.is-chain     { background: #f2fdf8; }
+    .mode-card.is-challenge { background: var(--violet-soft); }
+    .mode-card.is-kids      { background: #f4faff; }
+
+    .mode-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mode-title {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 19px;
+      font-weight: 900;
+    }
+
+    .mode-pill {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--yellow);
+      white-space: nowrap;
+    }
+
+    .mode-pill.is-mint   { background: var(--mint); }
+    .mode-pill.is-sky    { background: var(--sky-btn); }
+    .mode-pill.is-coral  { background: var(--coral-strong); color: #ffffff; }
+    .mode-pill.is-white  { background: var(--surface); }
+
+    .mode-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .mode-specs span {
+      background: var(--surface);
+      border: 1.5px solid var(--ink);
+      border-radius: 8px;
+      padding: 2px 7px;
+    }
+
+    .mode-desc {
+      margin: 0;
+      font-size: 14px;
+      color: #27272a;
+    }
+
+    .mode-link {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--ink);
+      background: var(--surface);
+      box-shadow: 2px 2px 0 var(--ink);
+      width: fit-content;
+      transition: transform 0.08s, box-shadow 0.08s;
+    }
+
+    .mode-link:hover {
+      background: var(--yellow);
+    }
+
+    .mode-link:active {
+      transform: translate(1.5px, 1.5px);
+      box-shadow: 0 0 0 var(--ink);
+    }
+
+    /* === SCORING & FORMULA === */
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 840px) {
+      .split-2 { grid-template-columns: 1fr 1.15fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .panel h3 {
+      margin: 0 0 14px;
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .score-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .score-list li {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 11px;
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      font-size: 13.5px;
+    }
+
+    .score-val {
+      font-family: var(--font-mono);
+      font-weight: 900;
+      white-space: nowrap;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1.5px solid var(--ink);
+      background: var(--yellow);
+      font-size: 12px;
+    }
+
+    .score-val.is-mint   { background: var(--mint); }
+    .score-val.is-violet { background: var(--violet); }
+    .score-val.is-red    { background: var(--minus-bg); color: var(--minus-red); }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table.rules-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    table.rules-table th,
+    table.rules-table td {
+      border: 2px solid var(--ink);
+      padding: 8px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    table.rules-table th {
+      background: var(--yellow);
+      font-weight: 900;
+    }
+
+    table.rules-table td:first-child {
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .chain-banner {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--diff-easy);
+      border: 2px solid var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      color: #065f46;
+      line-height: 1.5;
+    }
+
+    /* === COLOR LEGEND VISUAL === */
+    .tile-showcase {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .tile-legend-card {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      padding: 14px 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sample-circle {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 3px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 900;
+    }
+
+    .sample-circle.is-add { background: #ffffff; color: var(--plus-blue); }
+    .sample-circle.is-sub { background: var(--minus-bg); color: var(--minus-red); }
+    .sample-circle.is-mul { background: var(--mul-bg); color: var(--mul-amber); }
+
+    .tile-legend-card strong {
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .tile-legend-card span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* === ROADMAP === */
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 720px) {
+      .roadmap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .road-item {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .road-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 900;
+      display: inline-block;
+      width: fit-content;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1.5px solid var(--ink);
+      background: var(--cream-btn);
+    }
+
+    .road-item h3 {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 15.5px;
+      font-weight: 900;
+    }
+
+    .road-item p {
+      margin: 0;
+      font-size: 13.5px;
+      color: #3f3f46;
+    }
+
+    /* === FINAL CTA === */
+    .cta-box {
+      background: var(--yellow);
+      border: var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow-lg);
+      padding: 34px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .cta-box h2 {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 900;
+      line-height: 1.15;
+    }
+
+    .cta-box p {
+      margin: 0;
+      max-width: 540px;
+      font-size: 15.5px;
+      font-weight: 500;
+    }
+
+    .cta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    /* === FOOTER === */
+    .site-footer {
+      border-top: var(--border);
+      background: var(--surface);
+      padding: 28px 0;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-weight: 800;
+    }
+
+    .footer-links a:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="#top">
+        <span class="brand-pill">cal2number</span>
+        <span class="brand-tag">Path-to-N</span>
+      </a>
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="#idea">Ý tưởng</a>
+        <a href="#modes">5 Chế độ</a>
+        <a href="#scoring">Tính điểm</a>
+        <a href="#roadmap">Lộ trình</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="https://game-cal2number.nexties.app">Chơi ngay →</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span>Tiến hóa từ CaltoN • Neo-Brutalism Math Puzzle</span>
+          </div>
+          <h1>
+            Nối ô số.<br />
+            Chạm đích <span class="highlight">N</span>.<br />
+            Luyện não mỗi ngày.
+          </h1>
+          <p class="hero-lead">
+            <strong>cal2number</strong> là trò chơi giải đố toán học nối chuỗi <strong>Path-to-N</strong> trên lưới vuông 3×3 và 4×4. Vuốt nối 8 hướng, tính nhẩm trái → phải theo thời gian thực và xem bảng số rơi trọng lực đầy thỏa mãn.
+          </p>
+          <div class="hero-chips">
+            <span class="chip is-mint">5 chế độ chơi</span>
+            <span class="chip is-sky">Luôn có lời giải</span>
+            <span class="chip is-cream">Offline-first PWA</span>
+            <span class="chip is-violet">Âm thanh Web Audio</span>
+          </div>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://game-cal2number.nexties.app">
+              Chơi ngay trên web →
+            </a>
+            <a class="btn btn-white" href="#modes">
+              Xem 5 chế độ
+            </a>
+          </div>
+          <p class="hero-note">
+            Chạy tức thì tại <strong>game-cal2number.nexties.app</strong> • Không quảng cáo • Không cần đăng nhập
+          </p>
+        </div>
+
+        <!-- Interactive Mini-Demo -->
+        <div>
+          <div class="demo-shell" aria-label="Bản chơi thử nhanh cal2number">
+            <div class="demo-top">
+              <span id="demoBadge" class="demo-badge">THỬ NỐI NGAY (1/3)</span>
+              <button id="demoNextBtn" class="demo-level-btn" type="button">Đổi câu khác ↻</button>
+            </div>
+            <div class="demo-hud">
+              <div class="demo-card is-target">
+                <small>Mục tiêu N</small>
+                <strong id="demoTarget">12</strong>
+              </div>
+              <div class="demo-card">
+                <small>Thao tác</small>
+                <strong id="demoRule" style="font-size: 16px; line-height: 1.55;">+ / −</strong>
+              </div>
+            </div>
+            <div id="demoExprBox" class="demo-expr">
+              <div id="demoExprText" class="demo-expr-text">Kéo hoặc bấm nối 2+ ô ra 12</div>
+              <button id="demoClearBtn" class="demo-clear" type="button" title="Bỏ chọn" aria-label="Bỏ chọn">✕</button>
+            </div>
+            <div id="demoStage" class="demo-stage">
+              <svg id="demoSvg" class="demo-svg" aria-hidden="true">
+                <polyline id="demoPathOuter" fill="none" stroke="#111111" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                <polyline id="demoPathInner" fill="none" stroke="#7dd3fc" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></polyline>
+              </svg>
+              <div id="demoGrid" class="demo-grid"></div>
+            </div>
+            <div class="demo-foot">
+              <span id="demoHintText">Mẹo: vuốt chéo 8 hướng đều được!</span>
+              <a href="https://game-cal2number.nexties.app" style="color: var(--ink); text-decoration: underline;">Bản đầy đủ →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Idea & Mechanics -->
+    <section id="idea" class="block">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Ý tưởng & Cơ chế cốt lõi</span>
+          <h2>Một lưới số nhỏ, hàng chục đường tư duy</h2>
+          <p>
+            Thay vì nhập đáp án khô khan, cal2number biến phép tính thành cử chỉ nối chuỗi mượt mà trên đầu ngón tay — dễ học trong 5 giây nhưng đủ sâu để tối ưu chuỗi dài và săn điểm cao.
+          </p>
+        </div>
+
+        <div class="cards-4">
+          <article class="card">
+            <div class="card-icon" style="background: var(--yellow);">8↗</div>
+            <h3>Vuốt 8 hướng & Ô tròn chống dính</h3>
+            <p>
+              Nối ngang, dọc, chéo liền kề; mỗi ô dùng tối đa 1 lần mỗi lượt. Thiết kế ô tròn 50% với hitbox hình tròn giúp vuốt chéo không dính nhầm (có công tắc đổi nhanh sang <strong>Vuông bo</strong>). Kéo ngược để undo 1 bước hoặc bấm từng ô rời.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" style="background: var(--mint);">✓N</div>
+            <h3>Reverse-Generation & DFS Solver</h3>
+            <p>
+              Mục tiêu <code>N</code> được sinh ngược trực tiếp từ một đường đi hợp lệ trên bàn hiện tại nên <strong>không bao giờ vô nghiệm</strong>. Bộ giải Bounded DFS đếm số cách giải thực tế để gắn nhãn <strong>Dễ</strong> (6+), <strong>Vừa</strong> (3–5) hoặc <strong>Khó</strong> (1–2).
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" style="background: var(--sky-btn);">↓⚡</div>
+            <h3>Trọng lực Gravity Drop FX</h3>
+            <p>
+              Mỗi lần khớp đích <code>N</code>, các ô đã chọn thu gọn tan biến kèm điểm & cộng giây bay lên; các ô phía trên trượt xuống lấp chỗ trống và ô mới rơi từ đỉnh bàn với hiệu ứng nảy mềm squash &amp; bounce (tôn trọng <code>prefers-reduced-motion</code>).
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" style="background: var(--violet-soft);">♪0</div>
+            <h3>Siêu nhẹ, Offline-first & Web Audio</h3>
+            <p>
+              Toàn bộ trò chơi gọn trong một trang tĩnh duy nhất, không CDN, không tải file MP3 ngoài. Âm thanh tổng hợp thời gian thực bằng <strong>Web Audio API</strong> (nốt tăng cao độ theo độ dài chuỗi), kèm rung nhẹ haptic và tối ưu <code>100dvh</code> vừa khít điện thoại.
+            </p>
+          </article>
+        </div>
+
+        <div class="tile-showcase">
+          <div class="tile-legend-card">
+            <div class="sample-circle is-add">+7</div>
+            <strong>Ô Cộng (+)</strong>
+            <span>Nền trắng, dấu xanh dương</span>
+          </div>
+          <div class="tile-legend-card">
+            <div class="sample-circle is-sub">−4</div>
+            <strong>Ô Trừ (−)</strong>
+            <span>Nền hồng nhạt, có thể làm ô đầu</span>
+          </div>
+          <div class="tile-legend-card">
+            <div class="sample-circle is-mul">×3</div>
+            <strong>Ô Nhân (×)</strong>
+            <span>Riêng Thử thách ×, không mở đầu</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 Game Modes -->
+    <section id="modes" class="block">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">5 chế độ chơi</span>
+          <h2>Từ luyện tập nhẹ nhàng cho trẻ em đến thử thách phép nhân cực căng</h2>
+          <p>
+            Mỗi chế độ có luật cộng thời gian, kích thước lưới và nhịp sinh đề riêng — lưu kỷ lục độc lập ngay trên máy của bạn.
+          </p>
+        </div>
+
+        <div class="modes-grid">
+          <article class="mode-card is-arcade">
+            <div>
+              <div class="mode-head">
+                <h3 class="mode-title">Arcade</h3>
+                <span class="mode-pill">60s • + / −</span>
+              </div>
+              <div class="mode-specs" style="margin: 10px 0;">
+                <span>Lưới 4×4</span>
+                <span>+2s mỗi vòng</span>
+                <span>+3s nếu ≥ 4 nút</span>
+              </div>
+              <p class="mode-desc">
+                Nhịp độ chuẩn mực để phá kỷ lục cá nhân. Giữ chuỗi giải đúng liên tiếp để đẩy Streak lên tối đa +30 điểm thưởng mỗi vòng.
+              </p>
+            </div>
+            <a class="mode-link" href="https://game-cal2number.nexties.app/?mode=arcade">Chơi Arcade →</a>
+          </article>
+
+          <article class="mode-card">
+            <div>
+              <div class="mode-head">
+                <h3 class="mode-title">Daily</h3>
+                <span class="mode-pill is-white">5 vòng / ngày</span>
+              </div>
+              <div class="mode-specs" style="margin: 10px 0;">
+                <span>Lưới 4×4</span>
+                <span>Đồng hồ 00:00 ↑</span>
+                <span>Seed Mulberry32</span>
+              </div>
+              <p class="mode-desc">
+                Mỗi ngày một bộ 5 vòng xác định từ ngày địa phương <code>YYYY-MM-DD</code>. Ai mở lên hôm nay cũng gặp cùng một đề để đua thời gian và điểm số.
+              </p>
+            </div>
+            <a class="mode-link" href="https://game-cal2number.nexties.app/?mode=daily">Chơi Daily hôm nay →</a>
+          </article>
+
+          <article class="mode-card is-kids">
+            <div>
+              <div class="mode-head">
+                <h3 class="mode-title">Kids</h3>
+                <span class="mode-pill is-sky">3×3 • ∞</span>
+              </div>
+              <div class="mode-specs" style="margin: 10px 0;">
+                <span>Lưới 3×3</span>
+                <span>Số nhỏ 1–6</span>
+                <span>Không đếm giờ</span>
+              </div>
+              <p class="mode-desc">
+                Không áp lực đồng hồ, ô lớn dễ chạm và các phép cộng trừ gọn gàng trong phạm vi nhỏ — lý tưởng cho trẻ nhỏ luyện phản xạ tính nhẩm.
+              </p>
+            </div>
+            <a class="mode-link" href="https://game-cal2number.nexties.app/?mode=kids">Mở Kids Mode →</a>
+          </article>
+
+          <article class="mode-card is-chain">
+            <div>
+              <div class="mode-head">
+                <h3 class="mode-title">Nối dài</h3>
+                <span class="mode-pill is-mint">45s • CHUỖI +s</span>
+              </div>
+              <div class="mode-specs" style="margin: 10px 0;">
+                <span>Lưới 4×4</span>
+                <span>L × (L − 1) ÷ 2 giây</span>
+                <span>Ưu tiên 3–5 nút</span>
+              </div>
+              <p class="mode-desc">
+                Càng kéo nối chuỗi dài trước khi thả tay, thời gian cộng càng bùng nổ theo số tam giác: 4 nút +6s, 5 nút +10s, 6 nút +15s, 7 nút +21s!
+              </p>
+            </div>
+            <a class="mode-link" href="https://game-cal2number.nexties.app/?mode=chain">Thử Nối dài →</a>
+          </article>
+
+          <article class="mode-card is-challenge">
+            <div>
+              <div class="mode-head">
+                <h3 class="mode-title">Thử thách ×</h3>
+                <span class="mode-pill is-coral">× KHÓ</span>
+              </div>
+              <div class="mode-specs" style="margin: 10px 0;">
+                <span>Lưới 4×4</span>
+                <span>75s • + / − / ×</span>
+                <span>×1.5 điểm nếu có ×</span>
+              </div>
+              <p class="mode-desc">
+                Xuất hiện ô nhân <code>×2..×4</code> (cấm mở đầu bằng ô <code>×</code>). Biểu thức tính lần lượt trái → phải kèm ngoặc đơn trực quan, cộng tới +5s nếu chuỗi dài có nhân.
+              </p>
+            </div>
+            <a class="mode-link" href="https://game-cal2number.nexties.app/?mode=challenge">Chinh phục Thử thách × →</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scoring & Time Rules -->
+    <section id="scoring" class="block">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Tính điểm & Thời gian</span>
+          <h2>Công thức minh bạch cho người chơi thích tối ưu điểm</h2>
+          <p>
+            Mọi vòng giải đúng đều thưởng cho chuỗi dài, mạch đúng liên tiếp và độ hiếm lời giải. Đồng hồ chỉ bắt đầu chạy khi bạn chạm ô đầu tiên.
+          </p>
+        </div>
+
+        <div class="split-2">
+          <div class="panel">
+            <h3>Công thức điểm mỗi vòng đúng</h3>
+            <ul class="score-list">
+              <li>
+                <span>Điểm cơ bản mỗi vòng khớp N</span>
+                <span class="score-val">+50</span>
+              </li>
+              <li>
+                <span>Thưởng độ dài chuỗi L nút</span>
+                <span class="score-val is-mint">+(L − 1) × 15</span>
+              </li>
+              <li>
+                <span>Chuỗi đúng liên tiếp (Streak, tối đa +30)</span>
+                <span class="score-val">+min(S − 1, 6) × 5</span>
+              </li>
+              <li>
+                <span>Độ khó đề bài (Khó 1–2 cách / Vừa 3–5 cách)</span>
+                <span class="score-val">+25 / +10</span>
+              </li>
+              <li>
+                <span>Phạt mở gợi ý G1, G2... (tối đa −20, sàn 10đ)</span>
+                <span class="score-val is-red">−5 / nút</span>
+              </li>
+              <li>
+                <span>Riêng Thử thách × khi chuỗi có ô nhân</span>
+                <span class="score-val is-violet">×1.5 tổng điểm</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="panel">
+            <h3>Bảng thời gian & cộng giây</h3>
+            <div class="table-wrap">
+              <table class="rules-table">
+                <thead>
+                  <tr>
+                    <th>Chế độ</th>
+                    <th>Khởi đầu</th>
+                    <th>Cộng giây khi đúng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Arcade</td>
+                    <td>60s ↓</td>
+                    <td><strong>+2s</strong> (+3s nếu L ≥ 4 nút)</td>
+                  </tr>
+                  <tr>
+                    <td>Daily</td>
+                    <td>00:00 ↑</td>
+                    <td>Không cộng giờ (đua 5 vòng)</td>
+                  </tr>
+                  <tr>
+                    <td>Kids</td>
+                    <td>∞</td>
+                    <td>Thoải mái, không giới hạn</td>
+                  </tr>
+                  <tr>
+                    <td>Nối dài</td>
+                    <td>45s ↓</td>
+                    <td><strong>L × (L − 1) ÷ 2</strong> giây</td>
+                  </tr>
+                  <tr>
+                    <td>Thử thách ×</td>
+                    <td>75s ↓</td>
+                    <td><strong>+2s</strong> (<strong>+4s</strong> nếu có ×) + 1s nếu L ≥ 4</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="chain-banner">
+              <strong>Nối dài bonus:</strong> 2 nút +1s • 3 nút +3s • 4 nút +6s • 5 nút +10s • 6 nút +15s • 7 nút +21s... Kéo giữ liền tay để gom thêm ô trước khi thả!
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Roadmap / Backlog -->
+    <section id="roadmap" class="block">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Lộ trình mở rộng</span>
+          <h2>Những ý tưởng tiếp theo đang được ấp ủ cho cal2number</h2>
+          <p>
+            cal2number được xây theo hướng nhẹ, gọn, dễ mở rộng thành PWA hoàn chỉnh hoặc Telegram Mini App mà vẫn giữ trọn DNA đơn giản ban đầu.
+          </p>
+        </div>
+
+        <div class="roadmap-grid">
+          <article class="road-item">
+            <span class="road-tag">Ý tưởng chế độ mới</span>
+            <h3>Operator Budget (Băng đạn phép tính)</h3>
+            <p>Cấp giới hạn số dấu mỗi ván (VD: 2+, 1−, 1×, 1 thẻ ±1) — tiêu sạch kích hoạt <strong>Perfect Clear</strong>; kèm tùy chọn Near-Hit (lệch ≤ 2 vẫn qua nhưng đứt streak).</p>
+          </article>
+          <article class="road-item">
+            <span class="road-tag">Nhịp nhanh</span>
+            <h3>Push Your Luck</h3>
+            <p>Mốc mục tiêu <code>N</code> đổi liên tục kèm đồng hồ hồi ngắn theo nhịp tăng dần độ khó — đòi hỏi đọc bàn và ra quyết định tức thì.</p>
+          </article>
+          <article class="road-item">
+            <span class="road-tag">Giáo dục</span>
+            <h3>Kids Mode chấm bi trực quan</h3>
+            <p>Hiển thị chấm bi số lượng trực tiếp trên từng ô giúp trẻ dưới 6 tuổi vừa tập đếm vừa làm quen với phép cộng trừ tự nhiên.</p>
+          </article>
+          <article class="road-item">
+            <span class="road-tag">Cộng đồng</span>
+            <h3>Share Daily kiểu Wordle &amp; Telegram Mini App</h3>
+            <p>Xuất chuỗi emoji mô tả độ dài đường nối và số gợi ý từng vòng khi copy, hướng tới bảng xếp hạng Daily nhẹ cho nhóm bạn.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="block">
+      <div class="container">
+        <div class="cta-box">
+          <h2>Sẵn sàng thử một ván cal2number?</h2>
+          <p>
+            Mở ngay trên trình duyệt điện thoại hoặc máy tính — không cài đặt, không quảng cáo, vào là chơi được ngay trong 1 giây.
+          </p>
+          <div class="cta-actions">
+            <a class="btn btn-primary" href="https://game-cal2number.nexties.app">
+              Chơi ngay — game-cal2number.nexties.app →
+            </a>
+            <a class="btn btn-white" href="https://game-cal2number.nexties.app/?mode=daily">
+              Đua Daily hôm nay
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>cal2number</strong> — Path-to-N Math Puzzle • Dự án thuộc hệ sinh thái <a href="https://nexties.app" style="text-decoration: underline;">nexties.app</a>
+      </div>
+      <div class="footer-links">
+        <a href="https://game-cal2number.nexties.app">Chơi game</a>
+        <a href="https://cal2number.nexties.app">Trang giới thiệu</a>
+        <a href="https://github.com/viethoanganh79/game-cal2number" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const PUZZLES = [
+        {
+          label: 'THỬ NỐI NGAY (1/3)',
+          rule: '+ / −',
+          target: 12,
+          hint: 'Gợi ý: thử nối +4 → +5 → +3',
+          tiles: [
+            { op: 'add', val: 4 }, { op: 'add', val: 5 }, { op: 'sub', val: 2 },
+            { op: 'sub', val: 1 }, { op: 'add', val: 3 }, { op: 'add', val: 6 },
+            { op: 'add', val: 2 }, { op: 'sub', val: 3 }, { op: 'add', val: 4 }
+          ]
+        },
+        {
+          label: 'THỬ PHÉP NHÂN (2/3)',
+          rule: '+ / − / ×',
+          target: 18,
+          hint: 'Gợi ý: nối +4 → +5 → ×2 = (4 + 5) × 2',
+          tiles: [
+            { op: 'add', val: 4 }, { op: 'add', val: 5 }, { op: 'mul', val: 2 },
+            { op: 'sub', val: 1 }, { op: 'add', val: 2 }, { op: 'sub', val: 3 },
+            { op: 'add', val: 6 }, { op: 'mul', val: 3 }, { op: 'add', val: 1 }
+          ]
+        },
+        {
+          label: 'MỞ ĐẦU Ô ÂM (3/3)',
+          rule: '+ / −',
+          target: 5,
+          hint: 'Gợi ý: bắt đầu ngay bằng −2 → +4 → +3',
+          tiles: [
+            { op: 'sub', val: 2 }, { op: 'add', val: 4 }, { op: 'sub', val: 1 },
+            { op: 'add', val: 2 }, { op: 'add', val: 3 }, { op: 'add', val: 5 },
+            { op: 'sub', val: 3 }, { op: 'add', val: 1 }, { op: 'add', val: 2 }
+          ]
+        }
+      ];
+
+      let puzzleIdx = 0;
+      let path = [];
+      let matched = false;
+      let isDown = false;
+      let dragMoved = false;
+      let slots = [];
+
+      const el = {
+        badge: document.getElementById('demoBadge'),
+        nextBtn: document.getElementById('demoNextBtn'),
+        target: document.getElementById('demoTarget'),
+        rule: document.getElementById('demoRule'),
+        exprBox: document.getElementById('demoExprBox'),
+        exprText: document.getElementById('demoExprText'),
+        clearBtn: document.getElementById('demoClearBtn'),
+        stage: document.getElementById('demoStage'),
+        grid: document.getElementById('demoGrid'),
+        pathOuter: document.getElementById('demoPathOuter'),
+        pathInner: document.getElementById('demoPathInner'),
+        hintText: document.getElementById('demoHintText')
+      };
+
+      function signGlyph(op) {
+        return op === 'mul' ? '×' : (op === 'sub' ? '−' : '+');
+      }
+
+      function isAdj(a, b) {
+        const ar = Math.floor(a / 3), ac = a % 3;
+        const br = Math.floor(b / 3), bc = b % 3;
+        return Math.abs(ar - br) <= 1 && Math.abs(ac - bc) <= 1 && a !== b;
+      }
+
+      function evalCells(cells) {
+        let value = 0, expr = '', hasAddSub = false;
+        for (let i = 0; i < cells.length; i++) {
+          const c = cells[i];
+          if (i === 0) {
+            if (c.op === 'add') { value = c.val; expr = String(c.val); }
+            else if (c.op === 'sub') { value = -c.val; expr = `−${c.val}`; }
+            else return { value: null, expr: '' };
+          } else if (c.op === 'add') {
+            value += c.val; expr = `${expr} + ${c.val}`; hasAddSub = true;
+          } else if (c.op === 'sub') {
+            value -= c.val; expr = `${expr} − ${c.val}`; hasAddSub = true;
+          } else {
+            const wrap = hasAddSub || expr.startsWith('−');
+            expr = wrap ? `(${expr}) × ${c.val}` : `${expr} × ${c.val}`;
+            value *= c.val;
+            hasAddSub = false;
+          }
+        }
+        return { value, expr };
+      }
+
+      function slotCenter(idx) {
+        const slot = slots[idx];
+        if (!slot) return null;
+        const sr = el.stage.getBoundingClientRect();
+        const r = slot.getBoundingClientRect();
+        return { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2 };
+      }
+
+      function drawSvg() {
+        const r = el.stage.getBoundingClientRect();
+        if (!r.width) return;
+        el.pathOuter.parentElement.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
+        if (path.length >= 2) {
+          const pts = path.map((i) => slotCenter(i)).filter(Boolean).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+          el.pathOuter.setAttribute('points', pts);
+          el.pathInner.setAttribute('points', pts);
+          el.pathInner.setAttribute('stroke', matched ? '#6ee7b7' : '#7dd3fc');
+        } else {
+          el.pathOuter.setAttribute('points', '');
+          el.pathInner.setAttribute('points', '');
+        }
+      }
+
+      function updateView(warnMsg = '') {
+        const p = PUZZLES[puzzleIdx];
+        const map = new Map();
+        path.forEach((idx, pos) => map.set(idx, pos + 1));
+        slots.forEach((s, idx) => {
+          const ord = map.get(idx);
+          s.classList.toggle('is-selected', ord !== undefined);
+          s.classList.toggle('is-matched', ord !== undefined && matched);
+          s.querySelector('.demo-step').textContent = ord ? String(ord) : '';
+        });
+
+        if (warnMsg) {
+          el.exprBox.className = 'demo-expr is-warn';
+          el.exprText.textContent = warnMsg;
+        } else if (!path.length) {
+          el.exprBox.className = 'demo-expr';
+          el.exprText.textContent = `Kéo hoặc bấm nối 2+ ô ra ${p.target}`;
+        } else {
+          const ev = evalCells(path.map((i) => p.tiles[i]));
+          el.exprBox.className = 'demo-expr' + (matched ? ' is-match' : '');
+          el.exprText.innerHTML = '';
+          const sp = document.createElement('span');
+          sp.textContent = `${ev.expr} =`;
+          const pill = document.createElement('span');
+          pill.className = 'demo-res-pill';
+          pill.textContent = matched ? `${ev.value} ✓ Chuẩn!` : String(ev.value);
+          el.exprText.appendChild(sp);
+          el.exprText.appendChild(pill);
+        }
+        drawSvg();
+      }
+
+      function checkWin() {
+        const p = PUZZLES[puzzleIdx];
+        if (path.length < 2) return false;
+        const ev = evalCells(path.map((i) => p.tiles[i]));
+        if (ev.value === p.target) {
+          matched = true;
+          updateView();
+          el.hintText.textContent = 'Xuất sắc! Đang chuyển câu tiếp theo...';
+          setTimeout(() => {
+            puzzleIdx = (puzzleIdx + 1) % PUZZLES.length;
+            renderPuzzle();
+          }, 1150);
+          return true;
+        }
+        return false;
+      }
+
+      function hitCell(x, y, strict) {
+        const factor = strict ? 0.8 : 1.05;
+        let best = null, bestD = Infinity;
+        for (let i = 0; i < slots.length; i++) {
+          const r = slots[i].getBoundingClientRect();
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const rad = Math.min(r.width, r.height) / 2;
+          const d = Math.hypot(x - cx, y - cy);
+          if (d <= rad * factor && d < bestD) { bestD = d; best = i; }
+        }
+        return best;
+      }
+
+      function renderPuzzle() {
+        const p = PUZZLES[puzzleIdx];
+        path = [];
+        matched = false;
+        el.badge.textContent = p.label;
+        el.target.textContent = String(p.target);
+        el.rule.textContent = p.rule;
+        el.hintText.textContent = p.hint;
+        el.grid.innerHTML = '';
+        slots = [];
+
+        p.tiles.forEach((t, idx) => {
+          const slot = document.createElement('div');
+          slot.className = 'demo-slot';
+          slot.dataset.op = t.op;
+          slot.innerHTML = `<div class="demo-tile"><span class="demo-sign">${signGlyph(t.op)}</span><span>${t.val}</span></div><span class="demo-step"></span>`;
+          el.grid.appendChild(slot);
+          slots.push(slot);
+        });
+        updateView();
+      }
+
+      el.stage.addEventListener('pointerdown', (e) => {
+        if (matched) return;
+        const idx = hitCell(e.clientX, e.clientY, false);
+        if (idx === null) return;
+        e.preventDefault();
+        try { el.stage.setPointerCapture(e.pointerId); } catch {}
+        isDown = true;
+        dragMoved = false;
+
+        const p = PUZZLES[puzzleIdx];
+        if (!path.length) {
+          if (p.tiles[idx].op === 'mul') {
+            isDown = false;
+            updateView('Không mở đầu bằng ô ×!');
+            return;
+          }
+          path = [idx];
+          updateView();
+          return;
+        }
+        const last = path[path.length - 1];
+        if (idx === last) {
+          path.pop();
+          updateView();
+          return;
+        }
+        if (path.length >= 2 && idx === path[path.length - 2]) {
+          path.pop();
+          updateView();
+          return;
+        }
+        if (!path.includes(idx) && isAdj(last, idx)) {
+          path.push(idx);
+          if (!checkWin()) updateView();
+          return;
+        }
+        if (p.tiles[idx].op === 'mul') {
+          isDown = false;
+          updateView('Không mở đầu bằng ô ×!');
+          return;
+        }
+        path = [idx];
+        updateView();
+      });
+
+      el.stage.addEventListener('pointermove', (e) => {
+        if (!isDown || matched || !path.length) return;
+        const idx = hitCell(e.clientX, e.clientY, true);
+        if (idx === null) return;
+        const last = path[path.length - 1];
+        if (idx === last) return;
+        if (path.length >= 2 && idx === path[path.length - 2]) {
+          path.pop();
+          dragMoved = true;
+          updateView();
+          return;
+        }
+        if (path.includes(idx) || !isAdj(last, idx)) return;
+        path.push(idx);
+        dragMoved = true;
+        updateView();
+      });
+
+      el.stage.addEventListener('pointerup', () => {
+        if (!isDown) return;
+        isDown = false;
+        if (matched) return;
+        if (path.length >= 2 && !checkWin() && dragMoved) {
+          const p = PUZZLES[puzzleIdx];
+          const ev = evalCells(path.map((i) => p.tiles[i]));
+          path = [];
+          updateView(`Chưa khớp: ${ev.expr} = ${ev.value} (cần ${p.target})`);
+        }
+      });
+
+      el.clearBtn.addEventListener('click', () => {
+        if (matched) return;
+        path = [];
+        updateView();
+      });
+
+      el.nextBtn.addEventListener('click', () => {
+        puzzleIdx = (puzzleIdx + 1) % PUZZLES.length;
+        renderPuzzle();
+      });
+
+      window.addEventListener('resize', drawSvg);
+      renderPuzzle();
+    })();
+  </script>
+</body>
+</html>

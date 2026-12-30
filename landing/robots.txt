@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cal2number.nexties.app/sitemap.xml

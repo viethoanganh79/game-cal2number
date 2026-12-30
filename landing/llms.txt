@@ -1,0 +1,13 @@
+# cal2number
+
+> Game giải đố toán học nối chuỗi Path-to-N phong cách Neo-Brutalism, chạy offline-first trên trình duyệt.
+
+- Trang giới thiệu: https://cal2number.nexties.app
+- Chơi ngay: https://game-cal2number.nexties.app
+
+## 5 Chế độ chơi
+- Arcade (4x4, +/-, 60s, +2s/+3s)
+- Daily (4x4, +/-, 5 vòng/ngày theo seed Mulberry32)
+- Kids (3x3, +/-, số 1-6, không giới hạn thời gian)
+- Nối dài (4x4, +/-, 45s, cộng L*(L-1)/2 giây theo độ dài chuỗi)
+- Thử thách × (4x4, +/-/×, 75s, ×1.5 điểm và +4s/+5s khi dùng ô ×)

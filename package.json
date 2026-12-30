@@ -1,0 +1,13 @@
+{
+  "name": "game-cal2number",
+  "version": "1.0.0",
+  "private": true,
+  "description": "cal2number — Path-to-N Neo-Brutalism Math Puzzle (Game + Landing Page)",
+  "scripts": {
+    "dev:game": "npx wrangler dev --config game/wrangler.toml --ip 0.0.0.0 --port 3000",
+    "dev:landing": "npx wrangler dev --config landing/wrangler.toml --ip 0.0.0.0 --port 3001",
+    "deploy:game": "npx wrangler deploy --config game/wrangler.toml",
+    "deploy:landing": "npx wrangler deploy --config landing/wrangler.toml",
+    "deploy:all": "npm run deploy:game && npm run deploy:landing"
+  }
+}

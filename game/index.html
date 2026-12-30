@@ -1,0 +1,2606 @@
+<!DOCTYPE html>
+<!--
+=============================================================================
+[AI_PROJECT_SPEC] cal2number — Đặc tả & Ý tưởng Dự án (Chỉ cho AI đọc, ẩn lúc chạy)
+=============================================================================
+
+1. TỔNG QUAN & ĐỊNH HƯỚNG
+- Tên dự án: cal2number (tiến hóa từ ý tưởng CaltoN — Calculate to N).
+- Thể loại: Giải đố toán học nối chuỗi Path-to-N trên lưới vuông (3×3 hoặc 4×4).
+- Mục tiêu kiến trúc: Chạy dạng một file HTML/CSS/JS duy nhất (offline-first, không CDN,
+  không file âm thanh ngoài), định hướng đóng gói PWA static-first hoặc Telegram Mini App.
+- Lưu trữ client-side: localStorage (prefix: cal2number_v2_) lưu kỷ lục từng mode,
+  trạng thái Daily theo ngày (YYYY-MM-DD), dáng ô (circle/squircle), bật/tắt âm thanh.
+- Daily Seed: PRNG xác định Mulberry32 seed từ chuỗi ngày địa phương YYYY-MM-DD.
+- Âm thanh: Tổng hợp trực tiếp bằng Web Audio API (step tăng cao độ, undo, drop, warn,
+  miss, match, game over), kèm rung nhẹ navigator.vibrate(14) khi khớp nếu hỗ trợ.
+
+2. QUY TẮC CỐ ĐỊNH LAYOUT & GIAO DIỆN (NEO-BRUTALISM)
+- Giữ cố định một layout duy nhất khớp mẫu đã chốt; khi chỉnh sửa chỉ vá đúng section
+  (CSS mục 1–8, JS mục 1–9), KHÔNG tự vẽ lại bố cục từ đầu.
+- Phong cách: Nền kem chấm bi (#faf5e8), typography monospace, viền đen 2–3px, bóng cứng
+  (2px–5px 0 #111), tương phản cao.
+- Phân màu ô theo dấu:
+  • (+) Cộng: nền trắng (#ffffff), dấu xanh dương (#1d4ed8).
+  • (−) Trừ: nền hồng nhạt (#fff0f2), dấu đỏ hồng (#e11d48).
+  • (×) Nhân (chỉ có ở mode Thử thách ×): nền vàng kem (#fff4cc), dấu vàng cam (#d97706).
+- Dáng ô số: Bo tròn sâu 50% (Tròn) để vuốt chéo 8 hướng không dính nhầm; có công tắc
+  đổi nhanh sang Vuông bo 26% (squircle).
+- Cấu trúc khung dọc từ trên xuống:
+  1) Topbar: badge "cal2number", chip quy tắc ("CHỈ + / −" | "CHUỖI +s" | "+ / − / ×"),
+     nút đổi dáng ô ("Tròn"/"Vuông bo"), nút loa SVG.
+  2) Mode tabs: 5 tab ngang (Arcade, Daily, Kids, Nối dài, Thử thách × KHÓ).
+  3) HUD 3 thẻ: [MỤC TIÊU N + badge Dễ/Vừa/Khó + số cách giải] | [ĐIỂM + Kỷ lục] |
+     [THỜI GIAN + Streak hoặc Vòng].
+  4) Thanh tiến độ thời gian / tiến độ vòng Daily màu xanh lá (#0db576, chuyển cam khi ≤10s).
+  5) Thanh Biểu thức trực tiếp (hiển thị caption động, phép tính kèm đóng ngoặc, pill kết quả,
+     nút ✕ bỏ chọn khi đang nối và nút ? mở Luật chơi).
+  6) Bàn cờ vuông 1:1 (.board-area > .board-card > .board-stage) với SVG đường nối 2 lớp
+     nằm dưới ô và lớp fx-layer hiện điểm/giây bay lên.
+  7) 3 nút đáy: Gợi ý (vàng) | Trộn bảng (xanh trời nhạt) | Chơi lại (trắng).
+  8) Chân trang Legend: chú thích chấm tròn + Cộng, − Trừ, (× Nhân ở Thử thách ×), luật ô đầu.
+
+3. YÊU CẦU RESPONSIVE
+- Khớp đồng thời chiều rộng và chiều cao màn hình điện thoại (100dvh, viewport-fit=cover,
+  env(safe-area-inset-*), overscroll-behavior: none) — không phải cuộn để thấy chân trang.
+- Các thanh trên/dưới flex-shrink: 0; .board-area chiếm flex: 1 1 0%, min-height: 0.
+- fitBoardSquare() tính cạnh hình vuông = floor(min(availW, availH)), gán width/height và
+  biến CSS --board-px cho .board-card; chừa padding 5px bên phải/dưới cho bóng cứng không cắt.
+- Co giãn padding/font cho màn ngắn (max-height: 700px và 610px); chỉ bật cuộn dọc ở
+  màn xoay ngang rất thấp (max-height: 500px).
+- Modal (#helpModal, #endModal) có max-height và overflow-y: auto để không tràn màn nhỏ.
+
+4. CƠ CHẾ CHƠI, LUẬT Ô ĐẦU & TƯƠNG TÁC
+- Nối chuỗi Path-to-N: 8 hướng liền kề (ngang, dọc, chéo), mỗi ô dùng tối đa 1 lần/lượt.
+- Luật ô bắt đầu (đã chuẩn hóa bỏ nhãn cũ "ĐẦU (số dương)"):
+  • Arcade, Daily, Kids, Nối dài (+ / −): Chạm bất kỳ ô nào để bắt đầu (kể cả ô −).
+    Nhãn bước thống nhất 1 → 2 → 3 → ...
+  • Thử thách × (+ / − / ×): CHỈ cấm bắt đầu bằng ô ×. Biểu thức tính lần lượt
+    từ trái sang phải, tự chèn ngoặc đơn trực quan khi nhân sau cụm cộng/trừ hoặc số âm đầu.
+- Tương tác:
+  • Hitbox hình tròn Euclidean Math.hypot (tỷ lệ bán kính 0.78 khi kéo tròn, 0.85 vuông bo,
+    1.05 lúc đặt chạm đầu).
+  • Kéo vuốt liền mạch (chấm khi thả tay pointerup) HOẶC bấm rời từng ô (tự chấm khi khớp N).
+  • Kéo ngược/bấm lại ô áp chót để undo 1 bước; bấm lại ô cuối để bỏ bước đó.
+  • Chạm kéo sai khi thả tay đặt lại Streak về 0 và báo biểu thức lệch bao nhiêu.
+  • Gợi ý từng bước (bắt đầu mở 2 nút G1, G2; bấm tiếp mở thêm từng nút).
+  • Bộ đếm giây chỉ bắt đầu đếm khi người chơi chọn ô đầu tiên.
+	
+
+5. THUẬT TOÁN SINH ĐỀ & HIỆU ỨNG TRỌNG LỰC
+- Reverse-Generation: Sinh mục tiêu N ngược từ một đường đi hợp lệ ngay trên bàn hiện tại
+  để bảo đảm luôn tồn tại lời giải (nếu kẹt sau 6 lượt thử sẽ xây lại bàn mới).
+- Bounded DFS Solver (countSolutions): Đếm số đường đi hợp lệ (tối đa 12, có giới hạn nút)
+  để tự động gắn độ khó: Dễ (6+ cách), Vừa (3–5 cách), Khó (1–2 cách).
+- Gravity Drop FX: Mỗi ô mang id duy nhất để tính chính xác số hàng rơi (dropRows). Khi khớp N:
+  ô cũ thu nhỏ mờ dần (clearPop ~170ms) kèm huy hiệu điểm/giây bay lên; ô phía trên trượt xuống
+  lấp chỗ trống và ô mới thả từ mép trên với hiệu ứng squash & bounce (tôn trọng
+  prefers-reduced-motion). Khóa thao tác isDropping trong lúc rơi; áp dụng rơi cả khi mở ván,
+  đổi mode, bấm Trộn bảng hoặc Chơi lại.
+
+6. 5 CHẾ ĐỘ CHƠI, TÍNH ĐIỂM & THỜI GIAN
+A) Cách tính điểm mỗi vòng đúng:
+   - Cơ bản: 50
+   - Độ dài chuỗi L nút: +(L - 1) × 15
+   - Streak liên tiếp: +min(Streak - 1, 6) × 5 (tối đa +30)
+   - Độ khó đề: Khó (1–2 cách) +25 | Vừa (3–5 cách) +10 | Dễ (6+ cách) +0
+   - Phạt gợi ý: -5 × hintDepth (tối đa -20); điểm vòng tối thiểu = 10
+   - Thưởng nhân: riêng mode Thử thách ×, nếu chuỗi có ít nhất 1 ô × → roundPts = round(pts × 1.5)
+
+B) Thông số & cộng giây theo từng mode:
+   1. arcade    (Arcade):      Lưới 4×4 | + / −   | 60s đếm ngược | +2s (+3s nếu L ≥ 4)
+   2. daily     (Daily):       Lưới 4×4 | + / −   | 00:00 đếm xuôi | 5 vòng theo seed ngày, không +s
+   3. kids      (Kids):        Lưới 3×3 | + / −   | ∞ không đếm giờ | số nhỏ 1–6, không áp lực
+   4. chain     (Nối dài):     Lưới 4×4 | + / −   | 45s đếm ngược | Cộng theo L: L×(L−1)÷2
+                               (2→+1s, 3→+3s, 4→+6s, 5→+10s, 6→+15s, 7→+21s...); sinh đề ưu tiên 3–5 nút
+   5. challenge (Thử thách ×): Lưới 4×4 | +/−/×   | 75s đếm ngược | +2s (+4s nếu có ×), +1s thêm nếu L ≥ 4;
+                               tỉ lệ 25–36% ô ×2..×4 (tối thiểu 2 ô × trên bàn)
+
+7. BACKLOG Ý TƯỞNG PHÁT TRIỂN TIẾP (CHƯA TRIỂN KHAI)
+- Operator Budget (Băng đạn phép tính): Cấp giới hạn số dấu mỗi ván (VD: 2+, 1−, 1×, 1 thẻ ±1),
+  tiêu hết kích hoạt Perfect Clear; tùy chọn Near-Hit (lệch ≤ 2 vẫn qua nhưng đứt streak).
+- Push Your Luck: Mốc N liên tục đổi nhanh kèm đồng hồ hồi ngắn theo nhịp tăng dần độ khó.
+- Kids Mode trực quan: Hiện chấm bi số lượng ngay trên ô cho trẻ nhỏ dưới 6 tuổi tập đếm.
+- Share Daily kiểu Wordle: Tạo chuỗi emoji mô tả độ dài chuỗi & số gợi ý từng vòng khi copy.
+- Đóng gói PWA hoàn chỉnh: Tách manifest.json, Service Worker cache offline, bộ icon Apple/Android.
+- Bảng xếp hạng nhẹ / Telegram Mini App: Đồng bộ Daily Seed score nếu triển khai cộng đồng.
+
+8. LỊCH SỬ THAY ĐỔI NGẮN
+- v1: Prototype single-file Neo-Brutalism Path-to-N, sinh đề ngược + DFS solver.
+- v2: Tách phép × sang tab Thử thách ×; sửa nhãn ĐẦU thành 1→2→3; làm lại layout theo mẫu ảnh + gravity drop FX.
+- v3: Responsive vừa cả width & height (100dvh + ResizeObserver fitBoardSquare), thêm mode Nối dài
+      (cộng giây L×(L−1)÷2), bổ sung chi tiết tính điểm/thời gian vào Luật chơi, nhúng [AI_PROJECT_SPEC],
+      sửa lỗi cfg.dir trong startTimer().
+=============================================================================
+-->
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>cal2number — Path-to-N</title>
+  <meta name="description" content="Game giải đố toán học nối chuỗi Path-to-N phong cách Neo-Brutalism. 5 chế độ chơi (Arcade, Daily, Kids, Nối dài, Thử thách ×), chạy offline-first." />
+  <meta name="theme-color" content="#ffcd46" />
+  <link rel="canonical" href="https://game-cal2number.nexties.app/" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="cal2number — Game giải đố toán học Path-to-N" />
+  <meta property="og:description" content="Vuốt nối chuỗi 8 hướng chạm mục tiêu N. 5 chế độ chơi gây nghiện, không quảng cáo, chơi ngay trên trình duyệt." />
+  <meta property="og:url" content="https://game-cal2number.nexties.app/" />
+  <style>
+    /* === 1. THEME & TOKENS === */
+    :root {
+      --bg: #faf5e8;
+      --dot: #d8d0bc;
+      --surface: #ffffff;
+      --ink: #111111;
+      --muted: #52525b;
+      --yellow: #ffcd46;
+      --cream-btn: #fff4d4;
+      --mint: #6ee7b7;
+      --emerald: #0db576;
+      --diff-easy: #d6f5e3;
+      --diff-mid: #fff0b3;
+      --diff-hard: #ffd6cc;
+      --sky-btn: #dff0ff;
+      --sky-select: #a6dcff;
+      --plus-blue: #1d4ed8;
+      --minus-bg: #fff0f2;
+      --minus-red: #e11d48;
+      --mul-bg: #fff4cc;
+      --mul-amber: #d97706;
+      --coral-strong: #ff7043;
+      --violet-soft: #f3f0ff;
+      --violet: #c4b5fd;
+      --border: 3px solid var(--ink);
+      --border-sm: 2px solid var(--ink);
+      --shadow-sm: 2px 2px 0 var(--ink);
+      --shadow: 3.5px 3.5px 0 var(--ink);
+      --shadow-lg: 5px 5px 0 var(--ink);
+      --tile-radius: 50%;
+      --board-px: 340px;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    body.shape-squircle {
+      --tile-radius: 26%;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1.15px, transparent 1.15px);
+      background-size: 16px 16px;
+      color: var(--ink);
+      font-family: var(--font-mono);
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    /* === 2. SHELL & TOPBAR === */
+    .app-shell {
+      width: 100%;
+      max-width: 448px;
+      height: 100%;
+      margin: 0 auto;
+      padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: clamp(5px, 1.05dvh, 9px);
+      overflow: hidden;
+    }
+
+    .topbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .brand-pill {
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: var(--yellow);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      font-size: clamp(14.5px, 4.2vw, 17px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      white-space: nowrap;
+    }
+
+    .rule-badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #f4f4f2;
+      border: var(--border-sm);
+      font-size: clamp(9.5px, 2.7vw, 11px);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .rule-badge.is-chain {
+      background: var(--diff-easy);
+      color: #065f46;
+    }
+
+    .rule-badge.is-mul {
+      background: var(--violet-soft);
+      color: #5b21b6;
+    }
+
+    .top-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 2.5px solid var(--ink);
+      box-shadow: var(--shadow-sm);
+      font-size: 11px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .tool-btn.sound-btn {
+      width: 34px;
+      padding: 0;
+      border-radius: 10px;
+    }
+
+    .tool-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0 0 0 var(--ink);
+    }
+
+    .tool-btn.is-off {
+      background: #e7e5e4;
+      color: var(--muted);
+    }
+
+    /* === 3. TABS, HUD & PROGRESS BAR === */
+    .mode-tabs {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(4px, 1.2vw, 6px);
+    }
+
+    .tab-btn {
+      min-height: 46px;
+      padding: 4px 2px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 2.5px solid var(--ink);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: clamp(9.5px, 2.75vw, 11.5px);
+      font-weight: 900;
+      line-height: 1.05;
+      white-space: nowrap;
+      transition: transform 0.08s, box-shadow 0.08s, background 0.12s;
+    }
+
+    .tab-btn small {
+      font-size: clamp(7.4px, 2.1vw, 8.8px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      background: var(--yellow);
+      transform: translate(1px, 1px);
+      box-shadow: 1.5px 1.5px 0 var(--ink);
+    }
+
+    .tab-btn.active small {
+      color: var(--ink);
+    }
+
+    .tab-btn[data-mode="chain"].active {
+      background: var(--mint);
+    }
+
+    .tab-btn[data-mode="challenge"] {
+      background: var(--violet-soft);
+      font-size: clamp(8.5px, 2.35vw, 10px);
+      letter-spacing: -0.03em;
+    }
+
+    .tab-btn[data-mode="challenge"].active {
+      background: var(--violet);
+    }
+
+    .hard-tag {
+      display: inline-block;
+      margin-top: 1px;
+      padding: 1px 4px;
+      border-radius: 999px;
+      background: var(--coral-strong);
+      border: 1.5px solid var(--ink);
+      color: #ffffff;
+      font-size: clamp(7px, 1.9vw, 8px);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .hud-grid {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: 1.38fr 1fr 1fr;
+      gap: clamp(6px, 2vw, 9px);
+    }
+
+    .hud-card {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 74px;
+      text-align: left;
+      min-width: 0;
+    }
+
+    .hud-card.target-card {
+      background: var(--yellow);
+      align-items: center;
+      text-align: center;
+      padding: 6px 6px;
+    }
+
+    .hud-card.timer-low {
+      background: var(--coral-strong);
+    }
+
+    .hud-target-head {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .hud-label {
+      font-size: clamp(8.5px, 2.4vw, 10px);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .hud-card.target-card .hud-label,
+    .hud-card.timer-low .hud-label {
+      color: var(--ink);
+    }
+
+    .diff-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1.5px solid var(--ink);
+      font-size: 9.5px;
+      font-weight: 900;
+      line-height: 1.25;
+      color: var(--ink);
+      background: var(--diff-easy);
+      white-space: nowrap;
+    }
+
+    .diff-pill.is-easy { background: var(--diff-easy); }
+    .diff-pill.is-mid  { background: var(--diff-mid); }
+    .diff-pill.is-hard { background: var(--diff-hard); }
+
+    .hud-value {
+      font-size: clamp(21px, 6vw, 26px);
+      font-weight: 900;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .hud-card.target-card .hud-value {
+      font-size: clamp(26px, 7.6vw, 34px);
+      line-height: 1;
+    }
+
+    .hud-sub {
+      font-size: clamp(8.5px, 2.4vw, 10px);
+      font-weight: 800;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-card.target-card .hud-sub,
+    .hud-card.timer-low .hud-sub {
+      color: var(--ink);
+    }
+
+    .progress-track {
+      flex-shrink: 0;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 100%;
+      height: 100%;
+      background: var(--emerald);
+      border-radius: 999px;
+      transition: width 0.25s linear, background-color 0.15s;
+    }
+
+    .progress-fill.is-low {
+      background: var(--coral-strong);
+    }
+
+    /* === 4. EXPRESSION BAR === */
+    .expr-card {
+      flex-shrink: 0;
+      min-height: 54px;
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 6px 9px 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: background 0.12s;
+    }
+
+    .expr-card.is-match {
+      background: var(--mint);
+    }
+
+    .expr-card.is-warn {
+      background: var(--minus-bg);
+    }
+
+    .expr-left {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .expr-caption {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .expr-text {
+      font-size: clamp(11.5px, 3.3vw, 13.5px);
+      font-weight: 900;
+      line-height: 1.2;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .expr-card.is-expr .expr-text {
+      font-size: clamp(12.5px, 3.6vw, 15px);
+    }
+
+    .expr-card.is-warn .expr-text {
+      color: #9f1239;
+    }
+
+    .res-pill {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: clamp(11px, 3.1vw, 12.5px);
+      vertical-align: middle;
+    }
+
+    .expr-card.is-match .res-pill {
+      color: var(--mint);
+    }
+
+    .expr-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .mini-square-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--cream-btn);
+      border: 2.5px solid var(--ink);
+      box-shadow: var(--shadow-sm);
+      font-size: 15px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s, box-shadow 0.08s;
+    }
+
+    .mini-square-btn.clear-btn {
+      background: #f4f4f2;
+      font-size: 13px;
+    }
+
+    .mini-square-btn.is-hidden {
+      display: none;
+    }
+
+    .mini-square-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0 0 0 var(--ink);
+    }
+
+    /* === 5. BOARD, ROUND TILES & FALLING FX === */
+    .board-area {
+      flex: 1 1 0%;
+      min-height: 0;
+      min-width: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 5px 5px 1px;
+      overflow: hidden;
+    }
+
+    .board-card {
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 1 / 1;
+      background: var(--surface);
+      border: var(--border);
+      border-radius: clamp(14px, calc(var(--board-px) * 0.05), 20px);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .board-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      padding: clamp(9px, calc(var(--board-px) * 0.042), 16px);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .path-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      overflow: visible;
+    }
+
+    .fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      overflow: visible;
+    }
+
+    .board-grid {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+      grid-template-rows: repeat(var(--cols, 4), minmax(0, 1fr));
+      gap: clamp(6px, calc(var(--board-px) * 0.036), 14px);
+    }
+
+    .board-grid[data-cols="3"] {
+      gap: clamp(9px, calc(var(--board-px) * 0.046), 18px);
+    }
+
+    .tile-slot {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .tile-face {
+      width: 100%;
+      height: 100%;
+      border-radius: var(--tile-radius);
+      border: clamp(2px, calc(var(--board-px) * 0.008), 3px) solid var(--ink);
+      box-shadow: clamp(2px, calc(var(--board-px) * 0.009), 3.5px) clamp(2px, calc(var(--board-px) * 0.009), 3.5px) 0 var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: clamp(14px, calc(var(--board-px) * 0.072), 29px);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.04em;
+      transition: transform 0.08s, box-shadow 0.08s, background-color 0.1s;
+      will-change: transform, opacity;
+    }
+
+    .board-grid[data-cols="3"] .tile-face {
+      font-size: clamp(18px, calc(var(--board-px) * 0.098), 40px);
+    }
+
+    .tile-sign {
+      margin-right: 1px;
+      font-weight: 900;
+    }
+
+    .tile-slot[data-op="add"] .tile-face { background: var(--surface); }
+    .tile-slot[data-op="add"] .tile-sign { color: var(--plus-blue); }
+
+    .tile-slot[data-op="sub"] .tile-face { background: var(--minus-bg); }
+    .tile-slot[data-op="sub"] .tile-sign { color: var(--minus-red); }
+
+    .tile-slot[data-op="mul"] .tile-face { background: var(--mul-bg); }
+    .tile-slot[data-op="mul"] .tile-sign { color: var(--mul-amber); }
+
+    .tile-slot.is-selected .tile-face {
+      background: var(--sky-select);
+      transform: translate(2px, 2px);
+      box-shadow: 1.5px 1.5px 0 var(--ink);
+    }
+
+    .tile-slot.is-matched .tile-face {
+      background: var(--mint);
+      transform: scale(1.06);
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    .tile-slot.is-clearing .tile-face {
+      animation: clearPop 0.17s ease-in forwards;
+    }
+
+    .tile-slot.is-hinted:not(.is-selected) .tile-face {
+      outline: 2.5px dashed var(--ink);
+      outline-offset: 2px;
+    }
+
+    .tile-face.anim-shake {
+      animation: shakeX 0.26s ease-in-out;
+    }
+
+    .step-badge,
+    .hint-badge {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      height: clamp(15px, calc(var(--board-px) * 0.05), 19px);
+      min-width: clamp(15px, calc(var(--board-px) * 0.05), 19px);
+      padding: 0 4px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(9px, calc(var(--board-px) * 0.028), 10.5px);
+      font-weight: 900;
+      line-height: 1;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .step-badge {
+      top: -6px;
+      background: var(--ink);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+    }
+
+    .tile-slot.is-selected .step-badge { display: inline-flex; }
+
+    .hint-badge {
+      bottom: -6px;
+      background: var(--yellow);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+    }
+
+    .tile-slot.is-hinted .hint-badge { display: inline-flex; }
+
+    .score-float {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--yellow);
+      border: 2.5px solid var(--ink);
+      box-shadow: var(--shadow-sm);
+      font-size: 12.5px;
+      font-weight: 900;
+      white-space: nowrap;
+      animation: floatScore 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* === 6. ACTION ROW & LEGEND === */
+    .action-row {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(6px, 2vw, 9px);
+    }
+
+    .btn {
+      height: 41px;
+      padding: 0 6px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      font-size: clamp(11px, 3vw, 12.5px);
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-hint { background: var(--yellow); }
+    .btn-shuffle { background: var(--sky-btn); }
+    .btn-restart { background: var(--surface); }
+    .btn-primary { background: var(--mint); }
+
+    .legend-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: nowrap;
+      gap: clamp(6px, 2vw, 10px);
+      font-size: clamp(9.2px, 2.55vw, 10.8px);
+      font-weight: 700;
+      color: var(--muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .legend-item.legend-rule {
+      flex-shrink: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .legend-item.is-hidden {
+      display: none;
+    }
+
+    .legend-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: var(--surface);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .legend-dot.is-sub { background: var(--minus-bg); }
+    .legend-dot.is-mul { background: var(--mul-bg); }
+
+    .lg-plus { color: var(--plus-blue); font-weight: 900; }
+    .lg-sub  { color: var(--minus-red); font-weight: 900; }
+    .lg-mul  { color: var(--mul-amber); font-weight: 900; }
+
+    /* === 7. MODALS & KEYFRAMES === */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      max-height: calc(100dvh - 28px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .modal-card h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .help-section {
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .help-section h3 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .help-section ul {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 11.5px;
+      line-height: 1.48;
+      font-weight: 600;
+    }
+
+    .help-section li + li {
+      margin-top: 3px;
+    }
+
+    .rules-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.8px;
+      line-height: 1.35;
+    }
+
+    .rules-table th,
+    .rules-table td {
+      border: 1.5px solid var(--ink);
+      padding: 4px 5px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .rules-table th {
+      background: var(--yellow);
+      font-weight: 900;
+      font-size: 10px;
+    }
+
+    .rules-table td {
+      background: var(--surface);
+      font-weight: 600;
+    }
+
+    .rules-table td:first-child {
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .chain-chips {
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.45;
+      color: #065f46;
+      background: var(--diff-easy);
+      border: 1.5px solid var(--ink);
+      border-radius: 8px;
+      padding: 4px 7px;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .stat-box strong {
+      display: block;
+      font-size: 21px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-box span {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .modal-actions.single {
+      grid-template-columns: 1fr;
+    }
+
+    /* === 8. COMPACT HEIGHT & LANDSCAPE SAFETY === */
+    @media (max-height: 700px) {
+      .brand-pill { padding: 4px 10px; }
+      .tool-btn { height: 30px; padding: 0 9px; }
+      .tool-btn.sound-btn { width: 30px; }
+      .tab-btn { min-height: 41px; padding: 3px 2px; }
+      .hud-card { min-height: 64px; padding: 5px 8px; }
+      .hud-card.target-card { padding: 5px; }
+      .expr-card { min-height: 47px; padding: 5px 8px 5px 10px; }
+      .mini-square-btn { width: 29px; height: 29px; font-size: 14px; }
+      .btn { height: 37px; }
+      .progress-track { height: 6px; }
+    }
+
+    @media (max-height: 600px) {
+      .app-shell { gap: 4px; padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+      .tab-btn { min-height: 37px; }
+      .hud-card { min-height: 56px; padding: 4px 7px; }
+      .hud-value { font-size: 19px; }
+      .hud-card.target-card .hud-value { font-size: 24px; }
+      .expr-card { min-height: 42px; }
+      .btn { height: 34px; }
+      .legend-bar { font-size: 8.8px; gap: 5px; }
+    }
+
+    @media (max-height: 500px) {
+      html, body { height: auto; min-height: 100%; overflow-y: auto; }
+      .app-shell { height: auto; min-height: 100dvh; overflow: visible; }
+      .board-area { flex: none; min-height: 270px; }
+    }
+
+    @keyframes clearPop {
+      0%   { transform: scale(1.06); opacity: 1; }
+      35%  { transform: scale(1.16); opacity: 0.95; }
+      100% { transform: scale(0.2); opacity: 0; }
+    }
+
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    @keyframes floatScore {
+      0%   { transform: translate(-50%, -20%) scale(0.7); opacity: 0; }
+      20%  { transform: translate(-50%, -65%) scale(1.08); opacity: 1; }
+      80%  { transform: translate(-50%, -140%) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -175%) scale(0.95); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-pill">cal2number</div>
+        <span id="ruleBadge" class="rule-badge">CHỈ + / −</span>
+      </div>
+      <div class="top-tools">
+        <button id="btnShape" class="tool-btn" title="Đổi dáng ô">Tròn</button>
+        <button id="btnSound" class="tool-btn sound-btn" title="Bật/tắt âm thanh" aria-label="Âm thanh">
+          <svg id="soundIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#94a3b8"></polygon>
+            <path class="wave" d="M15.54 8.46a5 5 0 0 1 0 7.07" stroke="#2563eb"></path>
+            <path class="wave" d="M19.07 4.93a10 10 0 0 1 0 14.14" stroke="#2563eb"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mode Tabs (5 modes) -->
+    <nav class="mode-tabs" aria-label="Chế độ chơi">
+      <button class="tab-btn active" data-mode="arcade">
+        Arcade
+        <small>60s • +/-</small>
+      </button>
+      <button class="tab-btn" data-mode="daily">
+        Daily
+        <small>5 vòng</small>
+      </button>
+      <button class="tab-btn" data-mode="kids">
+        Kids
+        <small>3×3 • +/-</small>
+      </button>
+      <button class="tab-btn" data-mode="chain">
+        Nối dài
+        <small>45s • +s</small>
+      </button>
+      <button class="tab-btn" data-mode="challenge">
+        Thử thách
+        <span class="hard-tag">× KHÓ</span>
+      </button>
+    </nav>
+
+    <!-- HUD 3 Cards -->
+    <section class="hud-grid" aria-live="polite">
+      <div class="hud-card target-card">
+        <div class="hud-target-head">
+          <span class="hud-label">Mục tiêu N</span>
+          <span id="hudDiffBadge" class="diff-pill is-easy">Dễ</span>
+        </div>
+        <div id="hudTarget" class="hud-value">0</div>
+        <div id="hudTargetSub" class="hud-sub">0 cách giải</div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-label">Điểm</div>
+        <div id="hudScore" class="hud-value">0</div>
+        <div id="hudBest" class="hud-sub">Kỷ lục: 0</div>
+      </div>
+
+      <div id="hudTimerCard" class="hud-card">
+        <div id="hudTimerLabel" class="hud-label">Thời gian</div>
+        <div id="hudTimer" class="hud-value">60s</div>
+        <div id="hudStreak" class="hud-sub">Streak: 0</div>
+      </div>
+    </section>
+
+    <!-- Time / Progress Bar -->
+    <div class="progress-track" aria-hidden="true">
+      <div id="timerBarFill" class="progress-fill"></div>
+    </div>
+
+    <!-- Live Expression Bar -->
+    <section id="exprCard" class="expr-card" aria-live="polite">
+      <div class="expr-left">
+        <span id="exprCaption" class="expr-caption">Biểu thức trực tiếp</span>
+        <div id="exprText" class="expr-text">Chạm ô bất kỳ để bắt đầu</div>
+      </div>
+      <div class="expr-actions">
+        <button id="btnInlineClear" class="mini-square-btn clear-btn is-hidden" title="Bỏ chọn" aria-label="Bỏ chọn">✕</button>
+        <button id="btnHelp" class="mini-square-btn" title="Luật chơi" aria-label="Luật chơi">?</button>
+      </div>
+    </section>
+
+    <!-- Main Board Area (auto-fits remaining width & height) -->
+    <div id="boardArea" class="board-area">
+      <section id="boardCard" class="board-card">
+        <div id="boardStage" class="board-stage">
+          <svg id="pathLayer" class="path-layer" aria-hidden="true">
+            <polyline id="hintOuter" fill="none" stroke="#111111" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 10" opacity="0.32"></polyline>
+            <polyline id="pathOuter" fill="none" stroke="#111111" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            <polyline id="pathInner" fill="none" stroke="#7dd3fc" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          </svg>
+          <div id="boardGrid" class="board-grid" data-cols="4"></div>
+          <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom 3 Actions -->
+    <section class="action-row">
+      <button id="btnHint" class="btn btn-hint">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="#fde047" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"></path>
+        </svg>
+        Gợi ý
+      </button>
+      <button id="btnShuffle" class="btn btn-shuffle">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="16 3 21 3 21 8"></polyline>
+          <line x1="4" y1="20" x2="21" y2="3"></line>
+          <polyline points="21 16 21 21 16 21"></polyline>
+          <line x1="15" y1="15" x2="21" y2="21"></line>
+          <line x1="4" y1="4" x2="9" y2="9"></line>
+        </svg>
+        Trộn bảng
+      </button>
+      <button id="btnRestart" class="btn btn-restart">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        Chơi lại
+      </button>
+    </section>
+
+    <!-- Legend -->
+    <footer class="legend-bar">
+      <span class="legend-item"><span class="legend-dot"></span><span class="lg-plus">+</span>Cộng</span>
+      <span class="legend-item"><span class="legend-dot is-sub"></span><span class="lg-sub">−</span>Trừ</span>
+      <span id="legendMul" class="legend-item is-hidden"><span class="legend-dot is-mul"></span><span class="lg-mul">×</span>Nhân</span>
+      <span id="legendRule" class="legend-item legend-rule">• Chạm ô bất kỳ (1→2→3)</span>
+    </footer>
+  </main>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-card">
+      <h2 id="helpTitle">Luật chơi, điểm & thời gian</h2>
+
+      <section class="help-section">
+        <h3>1. Cách chơi & thao tác</h3>
+        <ul>
+          <li><strong>Arcade / Daily / Kids / Nối dài (+ −):</strong> Chạm hoặc kéo nối từ <strong>bất kỳ ô nào</strong> (kể cả ô <code>−</code>). Nhãn bước hiện <strong>1 → 2 → 3</strong>.</li>
+          <li><strong>Thử thách × (+ − ×):</strong> <strong>Không bắt đầu bằng ô ×</strong>. Biểu thức tính lần lượt <strong>trái → phải</strong> có đóng ngoặc trực quan.</li>
+          <li><strong>Điều khiển:</strong> Kéo chéo 8 hướng, kéo lùi về ô trước để bỏ bước, hoặc bấm từng ô rời. <em>Mẹo:</em> giữ và kéo liền tay để nối chuỗi dài hơn trước khi thả (rất lợi ở <strong>Nối dài</strong>).</li>
+          <li><strong>Trọng lực:</strong> Giải xong ô cũ biến mất, các ô phía trên rơi xuống và ô mới thả từ đỉnh bàn. Kéo sai khi thả tay đặt lại <strong>Streak = 0</strong>.</li>
+        </ul>
+      </section>
+
+      <section class="help-section">
+        <h3>2. Cách tính điểm (mỗi vòng đúng)</h3>
+        <ul>
+          <li><strong>Điểm cơ bản:</strong> <code>+50</code></li>
+          <li><strong>Độ dài chuỗi (L nút):</strong> <code>+(L − 1) × 15</code> (VD: 2 nút +15, 4 nút +45, 5 nút +60)</li>
+          <li><strong>Chuỗi đúng (Streak):</strong> <code>+min(Streak − 1, 6) × 5</code> (tối đa <strong>+30</strong>)</li>
+          <li><strong>Độ khó đề bài:</strong> Khó (1–2 cách) <code>+25</code> • Vừa (3–5 cách) <code>+10</code> • Dễ (6+ cách) <code>+0</code></li>
+          <li><strong>Trừ gợi ý:</strong> <code>−5</code> mỗi nút gợi ý đang mở (tối đa −20; điểm vòng tối thiểu <strong>10</strong>)</li>
+          <li><strong>Riêng Thử thách ×:</strong> Chuỗi có dùng ô <code>×</code> được nhân <strong>×1.5</strong> tổng điểm vòng (làm tròn).</li>
+        </ul>
+      </section>
+
+      <section class="help-section">
+        <h3>3. Thời gian & cộng giây từng mode</h3>
+        <table class="rules-table">
+          <thead>
+            <tr>
+              <th>Mode</th>
+              <th>Bắt đầu</th>
+              <th>Cộng giây khi giải đúng</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Arcade</td>
+              <td>60s ↓</td>
+              <td><strong>+2s</strong> (+3s nếu chuỗi ≥ 4 nút)</td>
+            </tr>
+            <tr>
+              <td>Daily</td>
+              <td>00:00 ↑</td>
+              <td>Không cộng giờ (đua 5 vòng/ngày)</td>
+            </tr>
+            <tr>
+              <td>Kids</td>
+              <td>∞</td>
+              <td>Không giới hạn (lưới 3×3, số 1–6)</td>
+            </tr>
+            <tr>
+              <td>Nối dài</td>
+              <td>45s ↓</td>
+              <td>Theo số nút <strong>L × (L − 1) ÷ 2</strong> (càng dài cộng càng nhiều)</td>
+            </tr>
+            <tr>
+              <td>Thử thách ×</td>
+              <td>75s ↓</td>
+              <td><strong>+2s</strong> (<strong>+4s</strong> nếu có ×); thêm <strong>+1s</strong> nếu ≥ 4 nút</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="chain-chips">
+          Nối dài: 2 nút <strong>+1s</strong> • 3 nút <strong>+3s</strong> • 4 nút <strong>+6s</strong> • 5 nút <strong>+10s</strong> • 6 nút <strong>+15s</strong> • 7 nút <strong>+21s</strong>...
+        </div>
+      </section>
+
+      <div class="modal-actions single">
+        <button id="btnCloseHelp" class="btn btn-primary">Hiểu rồi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Modal -->
+  <div id="endModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <div class="modal-card">
+      <h2 id="endTitle">Hết giờ!</h2>
+      <div class="summary-stats">
+        <div class="stat-box">
+          <strong id="sumScore">0</strong>
+          <span>Điểm</span>
+        </div>
+        <div class="stat-box">
+          <strong id="sumSolved">0</strong>
+          <span>Vòng giải</span>
+        </div>
+        <div class="stat-box">
+          <strong id="sumTime">0s</strong>
+          <span>Thời gian</span>
+        </div>
+        <div class="stat-box">
+          <strong id="sumHints">0</strong>
+          <span>Gợi ý dùng</span>
+        </div>
+      </div>
+      <div id="endNote" style="font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.4;"></div>
+      <div class="modal-actions">
+        <button id="btnShare" class="btn btn-hint">Copy kết quả</button>
+        <button id="btnPlayAgain" class="btn btn-primary">Chơi lại</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // === 1. CONSTANTS & PRNG ===
+      const MODE_CONFIG = {
+        arcade:    { cols: 4, timed: true,  dir: -1, startSec: 60, roundsGoal: 0, allowMul: false, label: 'Arcade' },
+        daily:     { cols: 4, timed: true,  dir:  1, startSec:  0, roundsGoal: 5, allowMul: false, label: 'Daily' },
+        kids:      { cols: 3, timed: false, dir:  0, startSec:  0, roundsGoal: 0, allowMul: false, label: 'Kids' },
+        chain:     { cols: 4, timed: true,  dir: -1, startSec: 45, roundsGoal: 0, allowMul: false, label: 'Nối dài' },
+        challenge: { cols: 4, timed: true,  dir: -1, startSec: 75, roundsGoal: 0, allowMul: true,  label: 'Thử thách ×' }
+      };
+
+      const STORAGE_PREFIX = 'cal2number_v2_';
+      let tileSeq = 1;
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getTodayKey() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function dateKeyToSeed(key) {
+        let hash = 2166136261;
+        for (let i = 0; i < key.length; i++) {
+          hash ^= key.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        return hash >>> 0;
+      }
+
+      function randInt(rng, min, max) {
+        return min + Math.floor(rng() * (max - min + 1));
+      }
+
+      function formatClock(totalSec) {
+        const s = Math.max(0, Math.floor(totalSec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function prefersReducedMotion() {
+        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
+
+      function calcTimeBonus(mode, nodeCount, hasMul) {
+        if (nodeCount < 2) return 0;
+        if (mode === 'chain') {
+          // L nút -> L*(L-1)/2 giây: 2->1s, 3->3s, 4->6s, 5->10s, 6->15s, 7->21s...
+          return (nodeCount * (nodeCount - 1)) / 2;
+        }
+        if (mode === 'arcade') {
+          return 2 + (nodeCount >= 4 ? 1 : 0);
+        }
+        if (mode === 'challenge') {
+          return (hasMul ? 4 : 2) + (nodeCount >= 4 ? 1 : 0);
+        }
+        return 0;
+      }
+
+      // === 2. AUDIO ===
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!state.soundOn) return null;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          return audioCtx;
+        } catch {
+          return null;
+        }
+      }
+
+      function tone(ctx, freq, startOffset, duration, gainPeak = 0.08, type = 'triangle') {
+        const now = ctx.currentTime + startOffset;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playTone(kind, step = 1) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const notes = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+        if (kind === 'step') {
+          tone(ctx, notes[Math.min(step - 1, notes.length - 1)], 0, 0.09, 0.075, 'triangle');
+        } else if (kind === 'undo') {
+          tone(ctx, 220, 0, 0.06, 0.05, 'sine');
+        } else if (kind === 'drop') {
+          tone(ctx, 145, 0, 0.045, 0.032, 'sine');
+        } else if (kind === 'warn') {
+          tone(ctx, 175, 0, 0.12, 0.07, 'square');
+        } else if (kind === 'miss') {
+          tone(ctx, 165, 0, 0.14, 0.055, 'sawtooth');
+        } else if (kind === 'match') {
+          tone(ctx, 523.25, 0, 0.11, 0.085, 'triangle');
+          tone(ctx, 659.25, 0.06, 0.12, 0.085, 'triangle');
+          tone(ctx, 783.99, 0.12, 0.22, 0.095, 'triangle');
+        } else if (kind === 'over') {
+          tone(ctx, 392, 0, 0.14, 0.07, 'triangle');
+          tone(ctx, 329.63, 0.12, 0.14, 0.07, 'triangle');
+          tone(ctx, 261.63, 0.24, 0.28, 0.08, 'triangle');
+        }
+      }
+
+      // === 3. STORAGE ===
+      function readStore(key, fallback) {
+        try {
+          const raw = localStorage.getItem(STORAGE_PREFIX + key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function writeStore(key, value) {
+        try {
+          localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
+        } catch {}
+      }
+
+      // === 4. EXPRESSION EVAL & SOLVER ===
+      function isStartAllowed(tile, mode) {
+        return mode === 'challenge' ? tile.op !== 'mul' : true;
+      }
+
+      function isAdjacent(a, b, cols) {
+        const ar = Math.floor(a / cols), ac = a % cols;
+        const br = Math.floor(b / cols), bc = b % cols;
+        return Math.abs(ar - br) <= 1 && Math.abs(ac - bc) <= 1 && a !== b;
+      }
+
+      function getNeighbors(idx, cols) {
+        const r = Math.floor(idx / cols), c = idx % cols;
+        const list = [];
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < cols && nc >= 0 && nc < cols) list.push(nr * cols + nc);
+          }
+        }
+        return list;
+      }
+
+      function getSignGlyph(op) {
+        if (op === 'mul') return '×';
+        if (op === 'sub') return '−';
+        return '+';
+      }
+
+      function evaluatePath(cells) {
+        if (!cells.length) return { value: null, expr: '', hasMul: false };
+        let value = 0;
+        let expr = '';
+        let hasMul = false;
+        let hasAddSubAfterFirst = false;
+
+        for (let i = 0; i < cells.length; i++) {
+          const cell = cells[i];
+          if (i === 0) {
+            if (cell.op === 'add') {
+              value = cell.val;
+              expr = String(cell.val);
+            } else if (cell.op === 'sub') {
+              value = -cell.val;
+              expr = `−${cell.val}`;
+            } else {
+              return { value: null, expr: '', hasMul: true };
+            }
+          } else if (cell.op === 'add') {
+            value += cell.val;
+            expr = `${expr} + ${cell.val}`;
+            hasAddSubAfterFirst = true;
+          } else if (cell.op === 'sub') {
+            value -= cell.val;
+            expr = `${expr} − ${cell.val}`;
+            hasAddSubAfterFirst = true;
+          } else if (cell.op === 'mul') {
+            hasMul = true;
+            const needsParens = hasAddSubAfterFirst || expr.startsWith('−');
+            expr = needsParens ? `(${expr}) × ${cell.val}` : `${expr} × ${cell.val}`;
+            value *= cell.val;
+            hasAddSubAfterFirst = false;
+          }
+        }
+        return { value, expr, hasMul };
+      }
+
+      function stepValue(current, tile) {
+        if (tile.op === 'add') return current + tile.val;
+        if (tile.op === 'sub') return current - tile.val;
+        return current * tile.val;
+      }
+
+      function countSolutions(board, cols, target, mode, maxSolutions = 12, maxDepth = 5, maxNodes = 8500) {
+        let count = 0;
+        let nodes = 0;
+        const visited = new Uint8Array(board.length);
+
+        function dfs(currIdx, acc, depth) {
+          if (count >= maxSolutions || nodes >= maxNodes) return;
+          nodes++;
+          if (depth >= 2 && acc === target) {
+            count++;
+            if (count >= maxSolutions) return;
+          }
+          if (depth >= maxDepth) return;
+          const nbrs = getNeighbors(currIdx, cols);
+          for (let i = 0; i < nbrs.length; i++) {
+            const nxt = nbrs[i];
+            if (visited[nxt]) continue;
+            visited[nxt] = 1;
+            dfs(nxt, stepValue(acc, board[nxt]), depth + 1);
+            visited[nxt] = 0;
+            if (count >= maxSolutions || nodes >= maxNodes) return;
+          }
+        }
+
+        for (let i = 0; i < board.length; i++) {
+          const tile = board[i];
+          if (!isStartAllowed(tile, mode)) continue;
+          visited[i] = 1;
+          dfs(i, tile.op === 'sub' ? -tile.val : tile.val, 1);
+          visited[i] = 0;
+          if (count >= maxSolutions || nodes >= maxNodes) break;
+        }
+        return count;
+      }
+
+      // === 5. BOARD & LEVEL GENERATION ===
+      function makeTile(mode, rng, existingBoard = []) {
+        if (mode === 'kids') {
+          return { id: tileSeq++, op: rng() < 0.68 ? 'add' : 'sub', val: randInt(rng, 1, 6) };
+        }
+        if (mode === 'challenge') {
+          const mulCount = existingBoard.filter((t) => t && t.op === 'mul').length;
+          let pMul = 0.25;
+          if (mulCount < 2) pMul = 0.36;
+          else if (mulCount >= 5) pMul = 0;
+          const roll = rng();
+          if (roll < pMul) return { id: tileSeq++, op: 'mul', val: randInt(rng, 2, 4) };
+          if (roll < pMul + (1 - pMul) * 0.6) return { id: tileSeq++, op: 'add', val: randInt(rng, 1, 8) };
+          return { id: tileSeq++, op: 'sub', val: randInt(rng, 1, 7) };
+        }
+        if (mode === 'chain') {
+          return { id: tileSeq++, op: rng() < 0.56 ? 'add' : 'sub', val: randInt(rng, 1, 8) };
+        }
+        return { id: tileSeq++, op: rng() < 0.62 ? 'add' : 'sub', val: randInt(rng, 1, 9) };
+      }
+
+      function buildFreshBoard(mode, rng) {
+        const size = MODE_CONFIG[mode].cols ** 2;
+        const board = [];
+        for (let i = 0; i < size; i++) board.push(makeTile(mode, rng, board));
+        if (mode === 'challenge') {
+          let mulCount = board.filter((t) => t.op === 'mul').length;
+          while (mulCount < 2) {
+            const idx = randInt(rng, 0, size - 1);
+            if (board[idx].op !== 'mul') {
+              board[idx] = { id: tileSeq++, op: 'mul', val: randInt(rng, 2, 4) };
+              mulCount++;
+            }
+          }
+        }
+        return board;
+      }
+
+      function buildFullDropMeta(board, cols) {
+        const meta = new Map();
+        board.forEach((tile, idx) => {
+          const row = Math.floor(idx / cols);
+          const col = idx % cols;
+          meta.set(tile.id, {
+            dropRows: row + 1.4,
+            isNew: true,
+            delayMs: col * 36 + (cols - 1 - row) * 32
+          });
+        });
+        return meta;
+      }
+
+      function pickTargetFromBoard(board, mode, rng) {
+        const cols = MODE_CONFIG[mode].cols;
+        const minLen = mode === 'kids' ? 2 : 3;
+        const maxLen = mode === 'kids' ? 3 : (mode === 'chain' ? 5 : 4);
+        const minT = mode === 'kids' ? 2 : (mode === 'challenge' ? 4 : 1);
+        const maxT = mode === 'kids' ? 15 : (mode === 'challenge' ? 60 : (mode === 'chain' ? 28 : 24));
+        const startPool = [];
+        for (let i = 0; i < board.length; i++) {
+          if (isStartAllowed(board[i], mode)) startPool.push(i);
+        }
+        if (!startPool.length) return null;
+
+        for (let attempt = 0; attempt < 60; attempt++) {
+          const wantMul = mode === 'challenge' && attempt < 40;
+          const desiredLen = randInt(rng, minLen, maxLen);
+          const startIdx = startPool[randInt(rng, 0, startPool.length - 1)];
+          const walk = [startIdx];
+          const used = new Set([startIdx]);
+          let hasMul = false;
+
+          while (walk.length < desiredLen) {
+            const curr = walk[walk.length - 1];
+            const candidates = getNeighbors(curr, cols).filter((n) => !used.has(n));
+            if (!candidates.length) break;
+            let nxt;
+            if (wantMul && !hasMul) {
+              const mulCands = candidates.filter((n) => board[n].op === 'mul');
+              nxt = mulCands.length
+                ? mulCands[randInt(rng, 0, mulCands.length - 1)]
+                : candidates[randInt(rng, 0, candidates.length - 1)];
+            } else {
+              nxt = candidates[randInt(rng, 0, candidates.length - 1)];
+            }
+            walk.push(nxt);
+            used.add(nxt);
+            if (board[nxt].op === 'mul') hasMul = true;
+          }
+
+          if (walk.length < 2) continue;
+          if (wantMul && !hasMul) continue;
+          const res = evaluatePath(walk.map((i) => board[i]));
+          if (res.value === null || res.value < minT || res.value > maxT) continue;
+
+          const solDepth = mode === 'chain' ? 6 : maxLen + 1;
+          const solCount = Math.max(1, countSolutions(board, cols, res.value, mode, 12, solDepth, 9000));
+          return { target: res.value, solution: walk, solCount };
+        }
+        return null;
+      }
+
+      function classifyDifficulty(solCount) {
+        if (solCount >= 6) return { text: 'Dễ', cls: 'is-easy' };
+        if (solCount >= 3) return { text: 'Vừa', cls: 'is-mid' };
+        return { text: 'Khó', cls: 'is-hard' };
+      }
+
+      // === 6. STATE & DOM ===
+      const el = {
+        ruleBadge: document.getElementById('ruleBadge'),
+        btnShape: document.getElementById('btnShape'),
+        btnSound: document.getElementById('btnSound'),
+        soundIcon: document.getElementById('soundIcon'),
+        tabBtns: Array.from(document.querySelectorAll('.tab-btn')),
+        hudDiffBadge: document.getElementById('hudDiffBadge'),
+        hudTarget: document.getElementById('hudTarget'),
+        hudTargetSub: document.getElementById('hudTargetSub'),
+        hudScore: document.getElementById('hudScore'),
+        hudBest: document.getElementById('hudBest'),
+        hudTimerCard: document.getElementById('hudTimerCard'),
+        hudTimerLabel: document.getElementById('hudTimerLabel'),
+        hudTimer: document.getElementById('hudTimer'),
+        hudStreak: document.getElementById('hudStreak'),
+        timerBarFill: document.getElementById('timerBarFill'),
+        exprCard: document.getElementById('exprCard'),
+        exprCaption: document.getElementById('exprCaption'),
+        exprText: document.getElementById('exprText'),
+        btnInlineClear: document.getElementById('btnInlineClear'),
+        btnHelp: document.getElementById('btnHelp'),
+        boardArea: document.getElementById('boardArea'),
+        boardCard: document.getElementById('boardCard'),
+        boardStage: document.getElementById('boardStage'),
+        boardGrid: document.getElementById('boardGrid'),
+        fxLayer: document.getElementById('fxLayer'),
+        hintOuter: document.getElementById('hintOuter'),
+        pathOuter: document.getElementById('pathOuter'),
+        pathInner: document.getElementById('pathInner'),
+        btnHint: document.getElementById('btnHint'),
+        btnShuffle: document.getElementById('btnShuffle'),
+        btnRestart: document.getElementById('btnRestart'),
+        legendMul: document.getElementById('legendMul'),
+        legendRule: document.getElementById('legendRule'),
+        helpModal: document.getElementById('helpModal'),
+        btnCloseHelp: document.getElementById('btnCloseHelp'),
+        endModal: document.getElementById('endModal'),
+        endTitle: document.getElementById('endTitle'),
+        sumScore: document.getElementById('sumScore'),
+        sumSolved: document.getElementById('sumSolved'),
+        sumTime: document.getElementById('sumTime'),
+        sumHints: document.getElementById('sumHints'),
+        endNote: document.getElementById('endNote'),
+        btnShare: document.getElementById('btnShare'),
+        btnPlayAgain: document.getElementById('btnPlayAgain')
+      };
+
+      const state = {
+        mode: 'arcade',
+        cols: 4,
+        board: [],
+        target: 0,
+        solution: [],
+        solCount: 1,
+        path: [],
+        hintDepth: 0,
+        score: 0,
+        solved: 0,
+        streak: 0,
+        maxChainLen: 0,
+        hintsUsed: 0,
+        timerSec: 60,
+        maxTimerSec: 60,
+        timerStarted: false,
+        status: 'playing', // 'playing' | 'matched' | 'ended'
+        isDropping: false,
+        isPointerDown: false,
+        dragMoved: false,
+        shouldPopOnTap: false,
+        shape: readStore('shape', 'circle'),
+        soundOn: readStore('sound', true),
+        rng: Math.random,
+        tickHandle: null,
+        phaseTimers: [],
+        warnTimer: null,
+        sessionId: 0,
+        slots: []
+      };
+
+      function queuePhaseTimer(fn, ms) {
+        const id = setTimeout(() => {
+          state.phaseTimers = state.phaseTimers.filter((t) => t !== id);
+          fn();
+        }, ms);
+        state.phaseTimers.push(id);
+        return id;
+      }
+
+      function clearPhaseTimers() {
+        state.phaseTimers.forEach((id) => clearTimeout(id));
+        state.phaseTimers = [];
+        clearTimeout(state.warnTimer);
+      }
+
+      function getIdleRuleText() {
+        return state.mode === 'challenge'
+          ? 'Không bắt đầu bằng ô ×'
+          : 'Chạm ô bất kỳ để bắt đầu';
+      }
+
+      function applyPreferencesUI() {
+        document.body.classList.toggle('shape-squircle', state.shape === 'squircle');
+        el.btnShape.textContent = state.shape === 'squircle' ? 'Vuông bo' : 'Tròn';
+        el.btnSound.classList.toggle('is-off', !state.soundOn);
+        const waves = el.soundIcon.querySelectorAll('.wave');
+        waves.forEach((w) => { w.style.opacity = state.soundOn ? '1' : '0.2'; });
+      }
+
+      function applyModeBadges() {
+        const isMul = state.mode === 'challenge';
+        const isChain = state.mode === 'chain';
+        el.ruleBadge.textContent = isMul ? '+ / − / ×' : (isChain ? 'CHUỖI +s' : 'CHỈ + / −');
+        el.ruleBadge.classList.toggle('is-mul', isMul);
+        el.ruleBadge.classList.toggle('is-chain', isChain);
+        el.legendMul.classList.toggle('is-hidden', !isMul);
+        if (isMul) {
+          el.legendRule.textContent = '• Không đầu ô ×';
+        } else if (isChain) {
+          el.legendRule.textContent = '• Dài = +nhiều giây';
+        } else {
+          el.legendRule.textContent = '• Chạm ô bất kỳ (1→2→3)';
+        }
+      }
+
+      function fitBoardSquare() {
+        const style = getComputedStyle(el.boardArea);
+        const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        const availW = Math.max(0, el.boardArea.clientWidth - padX);
+        const availH = Math.max(0, el.boardArea.clientHeight - padY);
+        const side = Math.min(430, Math.floor(Math.min(availW, availH)));
+        if (side > 0) {
+          el.boardCard.style.width = `${side}px`;
+          el.boardCard.style.height = `${side}px`;
+          el.boardCard.style.setProperty('--board-px', `${side}px`);
+          const outerW = Math.max(8, Math.min(15, side * 0.04));
+          el.pathOuter.setAttribute('stroke-width', outerW.toFixed(1));
+          el.pathInner.setAttribute('stroke-width', (outerW * 0.5).toFixed(1));
+          el.hintOuter.setAttribute('stroke-width', (outerW * 0.67).toFixed(1));
+        }
+        updatePathSVG();
+      }
+
+      function renderBoard(dropMeta = null) {
+        fitBoardSquare();
+        const cols = state.cols;
+        el.boardGrid.style.setProperty('--cols', String(cols));
+        el.boardGrid.dataset.cols = String(cols);
+        el.boardGrid.innerHTML = '';
+        state.slots = [];
+
+        state.board.forEach((tile, idx) => {
+          const slot = document.createElement('div');
+          slot.className = 'tile-slot';
+          slot.dataset.idx = String(idx);
+          slot.dataset.op = tile.op;
+
+          const face = document.createElement('div');
+          face.className = 'tile-face';
+
+          const sign = document.createElement('span');
+          sign.className = 'tile-sign';
+          sign.textContent = getSignGlyph(tile.op);
+
+          const num = document.createElement('span');
+          num.className = 'tile-num';
+          num.textContent = String(tile.val);
+
+          face.appendChild(sign);
+          face.appendChild(num);
+
+          const stepBadge = document.createElement('span');
+          stepBadge.className = 'step-badge';
+
+          const hintBadge = document.createElement('span');
+          hintBadge.className = 'hint-badge';
+
+          slot.appendChild(face);
+          slot.appendChild(stepBadge);
+          slot.appendChild(hintBadge);
+          el.boardGrid.appendChild(slot);
+          state.slots.push(slot);
+        });
+
+        renderSelection();
+
+        if (dropMeta && dropMeta.size > 0 && !prefersReducedMotion()) {
+          playDropAnimations(dropMeta);
+        }
+      }
+
+      function playDropAnimations(dropMeta) {
+        const cols = state.cols;
+        const gridRect = el.boardGrid.getBoundingClientRect();
+        const gap = parseFloat(getComputedStyle(el.boardGrid).rowGap) || 12;
+        const cellPitch = (gridRect.height - gap * (cols - 1)) / cols + gap;
+        if (cellPitch <= 0) return;
+
+        let maxEndMs = 0;
+        const mySession = state.sessionId;
+
+        state.board.forEach((tile, idx) => {
+          const info = dropMeta.get(tile.id);
+          if (!info || info.dropRows <= 0) return;
+          const slot = state.slots[idx];
+          const face = slot && slot.querySelector('.tile-face');
+          if (!face || !face.animate) return;
+
+          const distPx = info.dropRows * cellPitch;
+          const duration = Math.min(500, Math.round(230 + info.dropRows * 72));
+          const delay = info.delayMs || 0;
+          const endMs = delay + duration;
+          if (endMs > maxEndMs) maxEndMs = endMs;
+
+          const frames = info.isNew
+            ? [
+                { transform: `translate3d(0, ${(-distPx).toFixed(1)}px, 0) scale(0.96, 1.04)`, opacity: 0.15, offset: 0 },
+                { transform: `translate3d(0, ${(-distPx * 0.7).toFixed(1)}px, 0) scale(0.98, 1.02)`, opacity: 1, offset: 0.22 },
+                { transform: 'translate3d(0, 0, 0) scale(1.06, 0.91)', opacity: 1, offset: 0.72 },
+                { transform: 'translate3d(0, -6px, 0) scale(0.98, 1.02)', opacity: 1, offset: 0.87 },
+                { transform: 'translate3d(0, 0, 0) scale(1, 1)', opacity: 1, offset: 1 }
+              ]
+            : [
+                { transform: `translate3d(0, ${(-distPx).toFixed(1)}px, 0) scale(1, 1)`, offset: 0 },
+                { transform: 'translate3d(0, 0, 0) scale(1.05, 0.93)', offset: 0.73 },
+                { transform: 'translate3d(0, -4px, 0) scale(0.98, 1.02)', offset: 0.88 },
+                { transform: 'translate3d(0, 0, 0) scale(1, 1)', offset: 1 }
+              ];
+
+          face.animate(frames, {
+            duration,
+            delay,
+            easing: 'cubic-bezier(0.32, 0.04, 0.65, 1)',
+            fill: 'backwards'
+          });
+        });
+
+        if (maxEndMs > 0) {
+          state.isDropping = true;
+          queuePhaseTimer(() => {
+            if (mySession === state.sessionId) playTone('drop');
+          }, Math.min(260, Math.round(maxEndMs * 0.62)));
+          queuePhaseTimer(() => {
+            if (mySession === state.sessionId) state.isDropping = false;
+          }, maxEndMs + 20);
+        }
+      }
+
+      function spawnScoreFloat(idx, text) {
+        const center = getSlotCenter(idx);
+        if (!center) return;
+        const badge = document.createElement('div');
+        badge.className = 'score-float';
+        badge.textContent = text;
+        badge.style.left = `${center.x}px`;
+        badge.style.top = `${center.y}px`;
+        el.fxLayer.appendChild(badge);
+        setTimeout(() => badge.remove(), 760);
+      }
+
+      function getSlotCenter(idx) {
+        const slot = state.slots[idx];
+        if (!slot) return null;
+        const stageRect = el.boardStage.getBoundingClientRect();
+        const rect = slot.getBoundingClientRect();
+        return {
+          x: rect.left - stageRect.left + rect.width / 2,
+          y: rect.top - stageRect.top + rect.height / 2
+        };
+      }
+
+      function updatePathSVG() {
+        const rect = el.boardStage.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        el.pathOuter.parentElement.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
+
+        if (state.path.length >= 2) {
+          const pts = state.path
+            .map((idx) => getSlotCenter(idx))
+            .filter(Boolean)
+            .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+            .join(' ');
+          el.pathOuter.setAttribute('points', pts);
+          el.pathInner.setAttribute('points', pts);
+          const isMatched = state.status === 'matched';
+          const hasMul = state.path.some((i) => state.board[i] && state.board[i].op === 'mul');
+          el.pathInner.setAttribute('stroke', isMatched ? '#6ee7b7' : (hasMul ? '#fbbf24' : '#7dd3fc'));
+        } else {
+          el.pathOuter.setAttribute('points', '');
+          el.pathInner.setAttribute('points', '');
+        }
+
+        if (state.hintDepth >= 2) {
+          const hPts = state.solution
+            .slice(0, state.hintDepth)
+            .map((idx) => getSlotCenter(idx))
+            .filter(Boolean)
+            .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+            .join(' ');
+          el.hintOuter.setAttribute('points', hPts);
+        } else {
+          el.hintOuter.setAttribute('points', '');
+        }
+      }
+
+      function setExprWarn(msg) {
+        clearTimeout(state.warnTimer);
+        el.exprCard.className = 'expr-card is-warn';
+        el.exprCaption.textContent = 'Thông báo';
+        el.exprText.textContent = msg;
+        state.warnTimer = setTimeout(() => {
+          if (state.status === 'playing') renderSelection();
+        }, 1250);
+      }
+
+      function renderSelection() {
+        const orderMap = new Map();
+        state.path.forEach((idx, pos) => orderMap.set(idx, pos + 1));
+
+        const hintMap = new Map();
+        if (state.hintDepth > 0) {
+          state.solution.slice(0, state.hintDepth).forEach((idx, pos) => hintMap.set(idx, pos + 1));
+        }
+
+        state.slots.forEach((slot, idx) => {
+          const order = orderMap.get(idx);
+          const hintOrder = hintMap.get(idx);
+          slot.classList.toggle('is-selected', order !== undefined);
+          slot.classList.toggle('is-matched', order !== undefined && state.status === 'matched');
+          slot.classList.toggle('is-hinted', hintOrder !== undefined);
+
+          slot.querySelector('.step-badge').textContent = order !== undefined ? String(order) : '';
+          slot.querySelector('.hint-badge').textContent = hintOrder !== undefined ? `G${hintOrder}` : '';
+        });
+
+        el.btnInlineClear.classList.toggle('is-hidden', state.path.length === 0 || state.status !== 'playing');
+
+        if (state.path.length === 0) {
+          el.exprCard.className = 'expr-card';
+          el.exprCaption.textContent = 'Biểu thức trực tiếp';
+          el.exprText.textContent = getIdleRuleText();
+        } else {
+          const ev = evaluatePath(state.path.map((i) => state.board[i]));
+          const len = state.path.length;
+          const isMatch = len >= 2 && ev.value === state.target;
+          if (state.mode === 'chain' && len >= 2) {
+            el.exprCaption.textContent = `Biểu thức (${len} nút → +${calcTimeBonus('chain', len, false)}s)`;
+          } else if (state.mode === 'challenge' && len >= 2 && ev.hasMul) {
+            el.exprCaption.textContent = `Biểu thức (có × → ×1.5 điểm, +${calcTimeBonus('challenge', len, true)}s)`;
+          } else {
+            el.exprCaption.textContent = `Biểu thức trực tiếp (${len} nút)`;
+          }
+          el.exprCard.className = 'expr-card is-expr' + (isMatch ? ' is-match' : '');
+          el.exprText.innerHTML = '';
+          const span = document.createElement('span');
+          span.textContent = `${ev.expr} =`;
+          const pill = document.createElement('span');
+          pill.className = 'res-pill';
+          pill.textContent = isMatch ? `${ev.value} ✓` : String(ev.value);
+          el.exprText.appendChild(span);
+          el.exprText.appendChild(pill);
+        }
+
+        updatePathSVG();
+      }
+
+      function renderHUD() {
+        const cfg = MODE_CONFIG[state.mode];
+        const diff = classifyDifficulty(state.solCount);
+
+        el.hudTarget.textContent = String(state.target);
+        el.hudDiffBadge.className = `diff-pill ${diff.cls}`;
+        el.hudDiffBadge.textContent = diff.text;
+        el.hudTargetSub.textContent = `${state.solCount >= 12 ? '12+' : state.solCount} cách giải`;
+
+        el.hudScore.textContent = String(state.score);
+        const bestKey = state.mode === 'daily' ? 'daily_best' : `best_${state.mode}`;
+        const best = readStore(bestKey, 0);
+        el.hudBest.textContent = state.mode === 'kids' ? `Xong: ${state.solved}` : `Kỷ lục: ${best}`;
+
+        if (!cfg.timed) {
+          el.hudTimerLabel.textContent = 'Chế độ';
+          el.hudTimer.textContent = '∞';
+          el.hudTimerCard.classList.remove('timer-low');
+          el.timerBarFill.style.width = '100%';
+          el.timerBarFill.classList.remove('is-low');
+        } else if (cfg.dir === 1) {
+          el.hudTimerLabel.textContent = 'Đã chạy';
+          el.hudTimer.textContent = formatClock(state.timerSec);
+          el.hudTimerCard.classList.remove('timer-low');
+          const pct = Math.min(100, (state.solved / cfg.roundsGoal) * 100);
+          el.timerBarFill.style.width = `${pct}%`;
+          el.timerBarFill.classList.remove('is-low');
+        } else {
+          el.hudTimerLabel.textContent = 'Thời gian';
+          el.hudTimer.textContent = `${Math.max(0, Math.floor(state.timerSec))}s`;
+          const isLow = state.timerSec <= 10 && state.status === 'playing';
+          el.hudTimerCard.classList.toggle('timer-low', isLow);
+          const pct = Math.max(0, Math.min(100, (state.timerSec / state.maxTimerSec) * 100));
+          el.timerBarFill.style.width = `${pct}%`;
+          el.timerBarFill.classList.toggle('is-low', isLow);
+        }
+
+        el.hudStreak.textContent = state.mode === 'daily'
+          ? `Vòng: ${Math.min(state.solved, cfg.roundsGoal)}/${cfg.roundsGoal}`
+          : (state.mode === 'chain' && state.maxChainLen > 0
+            ? `Dài nhất: ${state.maxChainLen} nút`
+            : `Streak: ${state.streak}`);
+      }
+
+      // === 7. GAME FLOW & GRAVITY REFILL ===
+      function stopTimer() {
+        if (state.tickHandle) {
+          clearInterval(state.tickHandle);
+          state.tickHandle = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        const cfg = MODE_CONFIG[state.mode];
+        if (!cfg.timed) return;
+        state.tickHandle = setInterval(() => {
+          if (state.status !== 'playing') return;
+          state.timerSec += cfg.dir;
+          if (cfg.dir === -1) state.maxTimerSec = Math.max(state.maxTimerSec, state.timerSec);
+          if (cfg.dir === -1 && state.timerSec <= 0) {
+            state.timerSec = 0;
+            renderHUD();
+            finishSession('Hết giờ!');
+            return;
+          }
+          renderHUD();
+        }, 1000);
+      }
+
+      function ensureSolvableBoard(resetTiles = false) {
+        if (resetTiles) state.board = buildFreshBoard(state.mode, state.rng);
+        let picked = pickTargetFromBoard(state.board, state.mode, state.rng);
+        let tries = 0;
+        let rebuilt = resetTiles;
+        while (!picked && tries < 6) {
+          state.board = buildFreshBoard(state.mode, state.rng);
+          picked = pickTargetFromBoard(state.board, state.mode, state.rng);
+          tries++;
+          rebuilt = true;
+        }
+        if (picked) {
+          state.target = picked.target;
+          state.solution = picked.solution;
+          state.solCount = picked.solCount;
+        }
+        return rebuilt;
+      }
+
+      function startMode(mode, forceFresh = false) {
+        state.sessionId++;
+        clearPhaseTimers();
+        stopTimer();
+        el.endModal.classList.remove('open');
+
+        state.mode = mode;
+        const cfg = MODE_CONFIG[mode];
+        state.cols = cfg.cols;
+        state.path = [];
+        state.hintDepth = 0;
+        state.score = 0;
+        state.solved = 0;
+        state.streak = 0;
+        state.maxChainLen = 0;
+        state.hintsUsed = 0;
+        state.timerSec = cfg.startSec;
+        state.maxTimerSec = Math.max(1, cfg.startSec);
+        state.timerStarted = false;
+        state.status = 'playing';
+        state.isDropping = false;
+
+        el.tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+        applyModeBadges();
+
+        if (mode === 'daily') {
+          const todayKey = getTodayKey();
+          const saved = readStore(`daily_${todayKey}`, null);
+          if (saved && !forceFresh) {
+            state.score = saved.score;
+            state.solved = saved.solved;
+            state.timerSec = saved.time;
+            state.hintsUsed = saved.hints;
+            state.rng = mulberry32(dateKeyToSeed(todayKey));
+            ensureSolvableBoard(true);
+            renderBoard(null);
+            renderHUD();
+            finishSession(`Daily ${todayKey} đã xong!`, true);
+            return;
+          }
+          state.rng = mulberry32(dateKeyToSeed(todayKey));
+        } else {
+          state.rng = Math.random;
+        }
+
+        ensureSolvableBoard(true);
+        renderBoard(buildFullDropMeta(state.board, state.cols));
+        renderHUD();
+      }
+
+      function shuffleBoardWithDrop() {
+        if (state.status === 'ended') {
+          startMode(state.mode, true);
+          return;
+        }
+        state.sessionId++;
+        clearPhaseTimers();
+        state.path = [];
+        state.hintDepth = 0;
+        state.streak = 0;
+        state.status = 'playing';
+        state.isDropping = false;
+        ensureSolvableBoard(true);
+        renderBoard(buildFullDropMeta(state.board, state.cols));
+        renderHUD();
+      }
+
+      function applyGravityRefill(matchedIndices) {
+        const cols = state.cols;
+        const used = new Set(matchedIndices);
+        const dropMeta = new Map();
+        const nextBoard = new Array(state.board.length);
+
+        for (let c = 0; c < cols; c++) {
+          const survivors = [];
+          for (let r = cols - 1; r >= 0; r--) {
+            const idx = r * cols + c;
+            if (!used.has(idx)) {
+              survivors.push({ tile: state.board[idx], oldRow: r });
+            }
+          }
+
+          let writeRow = cols - 1;
+          for (const item of survivors) {
+            nextBoard[writeRow * cols + c] = item.tile;
+            const dropRows = writeRow - item.oldRow;
+            if (dropRows > 0) {
+              dropMeta.set(item.tile.id, {
+                dropRows,
+                isNew: false,
+                delayMs: c * 22 + (cols - 1 - writeRow) * 20
+              });
+            }
+            writeRow--;
+          }
+
+          const missing = writeRow + 1;
+          let spawnRank = 0;
+          while (writeRow >= 0) {
+            const newTile = makeTile(state.mode, state.rng, nextBoard);
+            nextBoard[writeRow * cols + c] = newTile;
+            dropMeta.set(newTile.id, {
+              dropRows: missing + spawnRank * 0.22 + 0.35,
+              isNew: true,
+              delayMs: c * 24 + spawnRank * 40
+            });
+            writeRow--;
+            spawnRank++;
+          }
+        }
+
+        state.board = nextBoard;
+        return dropMeta;
+      }
+
+      function handleMatch() {
+        const mySession = state.sessionId;
+        const cfg = MODE_CONFIG[state.mode];
+        const cells = state.path.map((i) => state.board[i]);
+        const ev = evaluatePath(cells);
+
+        state.status = 'matched';
+        state.solved++;
+        state.streak++;
+        if (cells.length > state.maxChainLen) state.maxChainLen = cells.length;
+
+        const lenBonus = (cells.length - 1) * 15;
+        const streakBonus = Math.min(state.streak - 1, 6) * 5;
+        const diffBonus = state.solCount <= 2 ? 25 : (state.solCount <= 5 ? 10 : 0);
+        const hintPenalty = state.hintDepth > 0 ? Math.min(20, state.hintDepth * 5) : 0;
+        let roundPts = Math.max(10, 50 + lenBonus + streakBonus + diffBonus - hintPenalty);
+        const mulBoost = state.mode === 'challenge' && ev.hasMul;
+        if (mulBoost) roundPts = Math.round(roundPts * 1.5);
+        state.score += roundPts;
+
+        const timeAdd = calcTimeBonus(state.mode, cells.length, ev.hasMul);
+        if (cfg.dir === -1 && timeAdd > 0) {
+          state.timerSec += timeAdd;
+          state.maxTimerSec = Math.max(state.maxTimerSec, state.timerSec);
+        }
+
+        const bestKey = state.mode === 'daily' ? 'daily_best' : `best_${state.mode}`;
+        if (state.score > readStore(bestKey, 0)) writeStore(bestKey, state.score);
+
+        playTone('match');
+        try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
+        renderSelection();
+        renderHUD();
+
+        const lastIdx = state.path[state.path.length - 1];
+        const parts = [`+${roundPts}`];
+        if (mulBoost) parts.push('×1.5');
+        if (timeAdd > 0) parts.push(`+${timeAdd}s`);
+        spawnScoreFloat(lastIdx, parts.join(' '));
+
+        const matchedCopy = [...state.path];
+
+        queuePhaseTimer(() => {
+          if (mySession !== state.sessionId || state.status === 'ended') return;
+          matchedCopy.forEach((idx) => {
+            if (state.slots[idx]) state.slots[idx].classList.add('is-clearing');
+          });
+          el.pathOuter.setAttribute('points', '');
+          el.pathInner.setAttribute('points', '');
+          el.hintOuter.setAttribute('points', '');
+        }, 190);
+
+        queuePhaseTimer(() => {
+          if (mySession !== state.sessionId || state.status === 'ended') return;
+          if (cfg.roundsGoal > 0 && state.solved >= cfg.roundsGoal) {
+            const todayKey = getTodayKey();
+            writeStore(`daily_${todayKey}`, {
+              score: state.score,
+              solved: state.solved,
+              time: state.timerSec,
+              hints: state.hintsUsed
+            });
+            state.path = [];
+            state.hintDepth = 0;
+            finishSession(`Hoàn thành Daily ${todayKey}!`);
+            return;
+          }
+          state.path = [];
+          state.hintDepth = 0;
+          state.status = 'playing';
+
+          const dropMeta = applyGravityRefill(matchedCopy);
+          const rebuilt = ensureSolvableBoard(false);
+          const finalMeta = rebuilt ? buildFullDropMeta(state.board, state.cols) : dropMeta;
+          renderBoard(finalMeta);
+          renderHUD();
+        }, 365);
+      }
+
+      function triggerShakeSlot(idx) {
+        const slot = state.slots[idx];
+        if (!slot) return;
+        const face = slot.querySelector('.tile-face');
+        face.classList.remove('anim-shake');
+        void face.offsetWidth;
+        face.classList.add('anim-shake');
+      }
+
+      function finishSession(title, alreadyDone = false) {
+        clearPhaseTimers();
+        stopTimer();
+        state.status = 'ended';
+        state.isDropping = false;
+        if (!alreadyDone) playTone('over');
+        el.endTitle.textContent = title;
+        el.sumScore.textContent = String(state.score);
+        el.sumSolved.textContent = String(state.solved);
+        el.sumTime.textContent = MODE_CONFIG[state.mode].timed
+          ? (MODE_CONFIG[state.mode].dir === 1 ? formatClock(state.timerSec) : `${Math.max(0, Math.floor(state.timerSec))}s`)
+          : '∞';
+        el.sumHints.textContent = String(state.hintsUsed);
+        if (alreadyDone) {
+          el.endNote.textContent = 'Bạn đã hoàn thành đề hôm nay. Bấm Chơi lại để luyện lại cùng đề.';
+        } else if (state.mode === 'chain') {
+          el.endNote.textContent = `Chuỗi dài nhất: ${state.maxChainLen} nút (+${calcTimeBonus('chain', state.maxChainLen, false)}s). Giữ kéo để nối thêm ô trước khi thả tay!`;
+        } else if (state.mode === 'challenge') {
+          el.endNote.textContent = 'Mẹo: ưu tiên đường đi có ô × để nhân ×1.5 điểm và cộng +4 giây (+5s nếu ≥ 4 nút).';
+        } else {
+          el.endNote.textContent = '';
+        }
+        el.btnShare.textContent = 'Copy kết quả';
+        el.endModal.classList.add('open');
+        renderHUD();
+      }
+
+      // === 8. POINTER INTERACTION (DRAG + TAP) ===
+      function getCellFromPoint(clientX, clientY, strictHit) {
+        const factor = strictHit ? (state.shape === 'squircle' ? 0.85 : 0.78) : 1.05;
+        let bestIdx = null;
+        let bestDist = Infinity;
+        for (let i = 0; i < state.slots.length; i++) {
+          const rect = state.slots[i].getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const r = Math.min(rect.width, rect.height) / 2;
+          const d = Math.hypot(clientX - cx, clientY - cy);
+          if (d <= r * factor && d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      }
+
+      function onBoardPointerDown(e) {
+        if (state.status !== 'playing' || state.isDropping) return;
+        const idx = getCellFromPoint(e.clientX, e.clientY, false);
+        if (idx === null) return;
+        e.preventDefault();
+        try { el.boardStage.setPointerCapture(e.pointerId); } catch {}
+
+        state.isPointerDown = true;
+        state.dragMoved = false;
+        state.shouldPopOnTap = false;
+
+        const len = state.path.length;
+        if (len === 0) {
+          if (!isStartAllowed(state.board[idx], state.mode)) {
+            state.isPointerDown = false;
+            playTone('warn');
+            triggerShakeSlot(idx);
+            setExprWarn('Không bắt đầu bằng ô × — chọn ô + hoặc −!');
+            return;
+          }
+          state.path.push(idx);
+          if (!state.timerStarted) {
+            state.timerStarted = true;
+            startTimer();
+          }
+          playTone('step', 1);
+          renderSelection();
+          return;
+        }
+
+        const lastIdx = state.path[len - 1];
+        if (idx === lastIdx) {
+          state.shouldPopOnTap = true;
+          return;
+        }
+
+        if (len >= 2 && idx === state.path[len - 2]) {
+          state.path.pop();
+          playTone('undo');
+          renderSelection();
+          return;
+        }
+
+        if (!state.path.includes(idx) && isAdjacent(lastIdx, idx, state.cols)) {
+          state.path.push(idx);
+          playTone('step', state.path.length);
+          renderSelection();
+          return;
+        }
+
+        if (!isStartAllowed(state.board[idx], state.mode)) {
+          state.isPointerDown = false;
+          playTone('warn');
+          triggerShakeSlot(idx);
+          setExprWarn('Không bắt đầu bằng ô × — chọn ô + hoặc −!');
+          return;
+        }
+        state.path = [idx];
+        playTone('step', 1);
+        renderSelection();
+      }
+
+      function onBoardPointerMove(e) {
+        if (!state.isPointerDown || state.status !== 'playing' || state.isDropping) return;
+        if (state.path.length === 0) return;
+        const hitIdx = getCellFromPoint(e.clientX, e.clientY, true);
+        if (hitIdx === null) return;
+
+        const len = state.path.length;
+        const lastIdx = state.path[len - 1];
+        if (hitIdx === lastIdx) return;
+
+        if (len >= 2 && hitIdx === state.path[len - 2]) {
+          state.path.pop();
+          state.dragMoved = true;
+          playTone('undo');
+          renderSelection();
+          return;
+        }
+
+        if (state.path.includes(hitIdx) || !isAdjacent(lastIdx, hitIdx, state.cols)) return;
+
+        state.path.push(hitIdx);
+        state.dragMoved = true;
+        playTone('step', state.path.length);
+        renderSelection();
+      }
+
+      function onBoardPointerUp() {
+        if (!state.isPointerDown) return;
+        state.isPointerDown = false;
+        if (state.status !== 'playing') return;
+
+        if (!state.dragMoved && state.shouldPopOnTap) {
+          state.path.pop();
+          playTone('undo');
+          renderSelection();
+          return;
+        }
+
+        if (state.path.length >= 2) {
+          const ev = evaluatePath(state.path.map((i) => state.board[i]));
+          if (ev.value === state.target) {
+            handleMatch();
+            return;
+          }
+          if (state.dragMoved) {
+            playTone('miss');
+            state.streak = 0;
+            renderHUD();
+            const msg = `Chưa khớp: ${ev.expr} = ${ev.value} (cần ${state.target})`;
+            state.path = [];
+            renderSelection();
+            setExprWarn(msg);
+          }
+        }
+      }
+
+      // === 9. EVENTS & BOOT ===
+      el.boardStage.addEventListener('pointerdown', onBoardPointerDown);
+      el.boardStage.addEventListener('pointermove', onBoardPointerMove);
+      el.boardStage.addEventListener('pointerup', onBoardPointerUp);
+      el.boardStage.addEventListener('pointercancel', () => { state.isPointerDown = false; });
+
+      el.tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => startMode(btn.dataset.mode, false));
+      });
+
+      el.btnShape.addEventListener('click', () => {
+        state.shape = state.shape === 'circle' ? 'squircle' : 'circle';
+        writeStore('shape', state.shape);
+        applyPreferencesUI();
+      });
+
+      el.btnSound.addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        writeStore('sound', state.soundOn);
+        applyPreferencesUI();
+      });
+
+      el.btnHelp.addEventListener('click', () => el.helpModal.classList.add('open'));
+      el.btnCloseHelp.addEventListener('click', () => el.helpModal.classList.remove('open'));
+      el.helpModal.addEventListener('click', (e) => {
+        if (e.target === el.helpModal) el.helpModal.classList.remove('open');
+      });
+
+      el.btnHint.addEventListener('click', () => {
+        if (state.status !== 'playing' || state.isDropping || !state.solution.length) return;
+        if (state.hintDepth === 0) {
+          state.hintDepth = Math.min(2, state.solution.length);
+          state.hintsUsed++;
+        } else if (state.hintDepth < state.solution.length) {
+          state.hintDepth++;
+          state.hintsUsed++;
+        }
+        playTone('step', state.hintDepth);
+        renderSelection();
+      });
+
+      el.btnInlineClear.addEventListener('click', () => {
+        state.path = [];
+        playTone('undo');
+        renderSelection();
+      });
+
+      el.btnShuffle.addEventListener('click', shuffleBoardWithDrop);
+      el.btnRestart.addEventListener('click', () => startMode(state.mode, true));
+      el.btnPlayAgain.addEventListener('click', () => startMode(state.mode, true));
+
+      el.btnShare.addEventListener('click', () => {
+        const cfg = MODE_CONFIG[state.mode];
+        const header = state.mode === 'daily'
+          ? `cal2number Daily ${getTodayKey()}`
+          : `cal2number (${cfg.label})`;
+        const tg = cfg.timed ? (cfg.dir === 1 ? formatClock(state.timerSec) : `${Math.max(0, Math.floor(state.timerSec))}s`) : '∞';
+        const chainExtra = state.mode === 'chain' ? ` | Chuỗi max: ${state.maxChainLen} nút` : '';
+        const text = `${header}\nĐiểm: ${state.score} | Vòng: ${state.solved} | TG: ${tg} | Gợi ý: ${state.hintsUsed}${chainExtra}\nhttps://game-cal2number.nexties.app`;
+        const markDone = () => { el.btnShare.textContent = 'Đã copy!'; };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(markDone).catch(() => fallbackCopy(text, markDone));
+        } else {
+          fallbackCopy(text, markDone);
+        }
+      });
+
+      function fallbackCopy(text, done) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+        done();
+      }
+
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => fitBoardSquare()).observe(el.boardArea);
+      } else {
+        window.addEventListener('resize', fitBoardSquare);
+      }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', fitBoardSquare);
+      }
+
+      const urlMode = new URLSearchParams(window.location.search).get('mode');
+      const initialMode = urlMode && MODE_CONFIG[urlMode] ? urlMode : 'arcade';
+
+      applyPreferencesUI();
+      fitBoardSquare();
+      startMode(initialMode, false);
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

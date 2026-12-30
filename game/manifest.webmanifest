@@ -1,0 +1,20 @@
+{
+  "name": "cal2number — Path-to-N",
+  "short_name": "cal2number",
+  "description": "Game giải đố toán học nối chuỗi Path-to-N phong cách Neo-Brutalism. 5 chế độ chơi, âm thanh Web Audio, chạy offline-first.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf5e8",
+  "theme_color": "#ffcd46",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
