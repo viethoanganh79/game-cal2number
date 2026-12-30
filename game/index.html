@@ -537,8 +537,17 @@ B) Thông số & cộng giây theo từng mode:
       font-weight: 900;
       line-height: 1.2;
       color: var(--ink);
-      overflow-wrap: anywhere;
+      white-space: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
       font-variant-numeric: tabular-nums;
+    }
+
+    .expr-text::-webkit-scrollbar {
+      display: none;
     }
 
     .expr-card.is-expr .expr-text {
@@ -1988,6 +1997,7 @@ B) Thông số & cộng giây theo từng mode:
         el.exprCard.className = 'expr-card is-warn';
         el.exprCaption.textContent = 'Thông báo';
         el.exprText.textContent = msg;
+        el.exprText.scrollLeft = 0;
         state.warnTimer = setTimeout(() => {
           if (state.status === 'playing') renderSelection();
         }, 1250);
@@ -2019,6 +2029,7 @@ B) Thông số & cộng giây theo từng mode:
           el.exprCard.className = 'expr-card';
           el.exprCaption.textContent = 'Biểu thức trực tiếp';
           el.exprText.textContent = getIdleRuleText();
+          el.exprText.scrollLeft = 0;
         } else {
           const ev = evaluatePath(state.path.map((i) => state.board[i]));
           const len = state.path.length;
@@ -2039,6 +2050,7 @@ B) Thông số & cộng giây theo từng mode:
           pill.textContent = isMatch ? `${ev.value} ✓` : String(ev.value);
           el.exprText.appendChild(span);
           el.exprText.appendChild(pill);
+          el.exprText.scrollLeft = el.exprText.scrollWidth;
         }
 
         updatePathSVG();

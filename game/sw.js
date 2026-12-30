@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cal2number-v3-static-1';
+const CACHE_NAME = 'cal2number-v3-static-2';
 const ASSETS = ['/', '/index.html', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

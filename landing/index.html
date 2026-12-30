@@ -395,9 +395,21 @@
     .demo-expr.is-warn  { background: var(--minus-bg); }
 
     .demo-expr-text {
+      min-width: 0;
+      flex: 1;
       font-size: 13px;
       font-weight: 900;
       line-height: 1.2;
+      white-space: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .demo-expr-text::-webkit-scrollbar {
+      display: none;
     }
 
     .demo-res-pill {
@@ -1544,9 +1556,11 @@
         if (warnMsg) {
           el.exprBox.className = 'demo-expr is-warn';
           el.exprText.textContent = warnMsg;
+          el.exprText.scrollLeft = 0;
         } else if (!path.length) {
           el.exprBox.className = 'demo-expr';
           el.exprText.textContent = `Kéo hoặc bấm nối 2+ ô ra ${p.target}`;
+          el.exprText.scrollLeft = 0;
         } else {
           const ev = evalCells(path.map((i) => p.tiles[i]));
           el.exprBox.className = 'demo-expr' + (matched ? ' is-match' : '');
@@ -1558,6 +1572,7 @@
           pill.textContent = matched ? `${ev.value} ✓ Chuẩn!` : String(ev.value);
           el.exprText.appendChild(sp);
           el.exprText.appendChild(pill);
+          el.exprText.scrollLeft = el.exprText.scrollWidth;
         }
         drawSvg();
       }
