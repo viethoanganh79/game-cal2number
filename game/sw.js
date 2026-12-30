@@ -1,5 +1,5 @@
-const CACHE_NAME = 'cal2number-v3-static-2';
-const ASSETS = ['/', '/index.html', '/icon.svg', '/manifest.webmanifest'];
+const CACHE_NAME = 'cal2number-v3-static-3';
+const ASSETS = ['/', '/index.html', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
